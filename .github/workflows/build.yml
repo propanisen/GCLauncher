@@ -37,7 +37,7 @@ jobs:
           cp gclauncher.desktop recipe/gclauncher.desktop
           # Install the project (and its PySide6 dependency) into the AppImage.
           echo "$GITHUB_WORKSPACE" > recipe/requirements.txt
-          python-appimage build app -p 3.12 -m 2_28 recipe
+          python-appimage build app -p 3.12 -l manylinux_2_28_x86_64 recipe
           mkdir -p dist
           mv ./*.AppImage "dist/GCLauncher-x86_64.AppImage"
           chmod +x dist/GCLauncher-x86_64.AppImage
