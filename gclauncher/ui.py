@@ -11,8 +11,8 @@ from PySide6.QtGui import QDesktopServices, QFont, QIcon, QPixmap
 from PySide6.QtCore import QUrl
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QFrame,
-    QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox, QPushButton, QSpinBox,
-    QVBoxLayout, QWidget,
+    QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton,
+    QSpinBox, QVBoxLayout, QWidget,
 )
 
 from . import APP_NAME, PATCH_REPO, __version__, paths, patch, runner, server, updater
@@ -123,19 +123,33 @@ class ServerDialog(QDialog):
         return Server(self.name.text().strip(), self.host.text().strip(), self.port.value())
 
 
+AUTO_PROTON = "Automatic (dwproton, downloaded if missing)"
+
+
 class SettingsDialog(QDialog):
     def __init__(self, parent, cfg: Config):
         super().__init__(parent)
         self.cfg = cfg
         self.setWindowTitle("Settings")
-        self.setMinimumWidth(560)
+        self.setMinimumWidth(600)
         form = QFormLayout(self)
 
+        # Proton: default is automatic (empty value); dwproton is fetched on demand.
         self.proton = QComboBox()
         self.proton.setEditable(True)
+        self.proton.addItem(AUTO_PROTON)
         self.proton.addItems(list(runner.PROTON_CHOICES) + [str(p) for p in runner.installed_protons()])
-        self.proton.setCurrentText(cfg.get("proton"))
-        form.addRow("Proton", self.proton)
+        self.proton.setCurrentText(cfg.get("proton") or AUTO_PROTON)
+        prow = QWidget()
+        ph = QHBoxLayout(prow)
+        ph.setContentsMargins(0, 0, 0, 0)
+        ph.addWidget(self.proton, 1)
+        self.dl_proton = QPushButton("Download now")
+        self.dl_proton.clicked.connect(self._download_proton)
+        ph.addWidget(self.dl_proton)
+        form.addRow("Proton", prow)
+        self.proton_status = QLabel("", objectName="muted")
+        form.addRow("", self.proton_status)
 
         self.prefix = QLineEdit(str(cfg.prefix))
         form.addRow("Wine prefix", self._with_browse(self.prefix, folder=True))
@@ -152,10 +166,40 @@ class SettingsDialog(QDialog):
         self.background.setPlaceholderText("optional background image")
         form.addRow("Background", self._with_browse(self.background, folder=False))
 
+        adv = QWidget()
+        ah = QHBoxLayout(adv)
+        ah.setContentsMargins(0, 0, 0, 0)
+        edit_ini = QPushButton("Edit config.ini…")
+        edit_ini.clicked.connect(self._edit_ini)
+        ah.addWidget(edit_ini)
+        open_dir = QPushButton("Open config folder")
+        open_dir.clicked.connect(
+            lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.cfg.path.parent))))
+        ah.addWidget(open_dir)
+        ah.addStretch()
+        form.addRow("Advanced", adv)
+
         bb = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
         form.addRow(bb)
+
+    def _download_proton(self):
+        self.dl_proton.setEnabled(False)
+        self.proton_status.setText("Downloading dwproton…")
+        run_bg(
+            lambda: runner.ensure_dwproton(progress=lambda m: None),
+            self._proton_downloaded,
+            lambda e: (self.dl_proton.setEnabled(True), self.proton_status.setText(f"Failed: {e}")),
+        )
+
+    def _proton_downloaded(self, path):
+        self.dl_proton.setEnabled(True)
+        self.proton_status.setText(f"Ready: {Path(path).name}")
+
+    def _edit_ini(self):
+        self.cfg.save()  # make sure the file reflects current settings before editing
+        ConfigEditor(self, self.cfg.path).exec()
 
     def _with_browse(self, edit: QLineEdit, folder: bool) -> QWidget:
         w = QWidget()
@@ -175,11 +219,44 @@ class SettingsDialog(QDialog):
         return w
 
     def apply(self) -> None:
-        self.cfg.set("proton", self.proton.currentText().strip() or "GE-Proton")
+        proton = self.proton.currentText().strip()
+        self.cfg.set("proton", "" if proton == AUTO_PROTON else proton)  # empty = automatic
         self.cfg.set("prefix", self.prefix.text().strip())
         self.cfg.set("patch_source", self.patch_source.currentText())
         self.cfg.set("patch_file", self.patch_file.text().strip())
         self.cfg.set("background", self.background.text().strip())
+
+
+class ConfigEditor(QDialog):
+    """Raw editor for config.ini, for users who want full control."""
+
+    def __init__(self, parent, path):
+        super().__init__(parent)
+        self.path = path
+        self.setWindowTitle("config.ini")
+        self.resize(640, 480)
+        lay = QVBoxLayout(self)
+        lay.addWidget(QLabel(str(path), objectName="muted"))
+        self.edit = QPlainTextEdit(path.read_text(encoding="utf-8") if path.exists() else "")
+        self.edit.setStyleSheet("font-family: monospace;")
+        lay.addWidget(self.edit)
+        bb = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
+        bb.accepted.connect(self._save)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+
+    def _save(self):
+        import configparser
+        text = self.edit.toPlainText()
+        cp = configparser.ConfigParser(interpolation=None)
+        try:
+            cp.read_string(text)
+        except configparser.Error as e:
+            QMessageBox.warning(self, "config.ini", f"Not valid INI:\n{e}")
+            return
+        self.path.write_text(text, encoding="utf-8")
+        QMessageBox.information(self, "config.ini", "Saved. Reopen Settings or restart to see changes.")
+        self.accept()
 
 
 # ---------------------------------------------------------------------------
@@ -548,8 +625,13 @@ class MainWindow(QMainWindow):
         if dlg.exec():
             dlg.apply()
             self.cfg.save()
-            self.bg.set_image(self.cfg.get("background"))
-            self.load_patch(online=False)
+        # Reload from disk so raw config.ini edits take effect, then refresh the UI.
+        self.cfg = Config()
+        self.bg.set_image(self.cfg.get("background"))
+        self.game_dir.setText(str(self.cfg.game_dir or ""))
+        self.reload_servers()
+        self.refresh_game_state()
+        self.load_patch(online=False)
 
     def closeEvent(self, e):  # noqa: N802
         if self.proc and self.proc.poll() is None:
