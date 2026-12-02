@@ -15,6 +15,7 @@ permissions:
 jobs:
   appimage:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -42,10 +43,13 @@ jobs:
           chmod +x dist/GCLauncher-x86_64.AppImage
           ( cd dist && sha256sum GCLauncher-x86_64.AppImage > SHA256SUMS && cat SHA256SUMS )
 
-      - name: Smoke test (offscreen)
+      - name: Smoke test (import only)
         run: |
-          QT_QPA_PLATFORM=offscreen GCLAUNCHER_SELFTEST=1 \
-            dist/GCLauncher-x86_64.AppImage --appimage-extract-and-run || true
+          set -eux
+          dist/GCLauncher-x86_64.AppImage --appimage-extract >/dev/null
+          PY=$(ls squashfs-root/opt/python*/bin/python3.* | head -1)
+          "$PY" -c "import gclauncher, PySide6.QtWidgets; print('import ok', gclauncher.__version__)"
+          rm -rf squashfs-root
 
       - name: Attest build provenance
         if: github.event_name != 'pull_request'
