@@ -487,7 +487,8 @@ class MainWindow(QMainWindow):
 
     def _patch_failed(self, msg: str):
         self.patch_info = None
-        self.patch_label.setText(f"✘ {msg}")
+        hint = "  — build ext.dll (see docs/build-patch.md) and set it under Settings → Patch"
+        self.patch_label.setText(f"✘ {msg}{hint if self.cfg.get('patch_source') == 'release' else ''}")
         self.update_play_state()
 
     # -- play --------------------------------------------------------------------
