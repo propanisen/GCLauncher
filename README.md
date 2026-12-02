@@ -8,6 +8,9 @@ Pick a server, press play. GCLauncher runs the Windows game through Proton, swap
 client patch for the duration of a session, and restores the original files afterwards —
 your game folder is never left modified.
 
+**Works with Genshin Impact 7.2.0** (the version the patch and the AstaPS server target). The
+launcher reads your client's version and warns if it does not match the server's.
+
 <img src="docs/screenshot.png" width="760" alt="GCLauncher main window">
 
 </div>
@@ -35,8 +38,9 @@ your game folder is never left modified.
 
 - A Linux desktop with Vulkan drivers (tested on Bazzite / NVIDIA).
 - [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher) (`umu-run`), preinstalled on Bazzite.
-- The game files for a matching version (the launcher does not download the game).
-- A running Grasscutter-based server, e.g. [AstaPS](https://github.com/MeChen618/AstaPS).
+- The **Genshin Impact 7.2.0** game files (the launcher does not download the game). The client
+  version must match the server's.
+- A running Grasscutter-based server, e.g. [AstaPS](https://github.com/MeChen618/AstaPS) (7.2.0).
 - The client patch `ext.dll` — see **[docs/build-patch.md](docs/build-patch.md)**.
 
 dwproton is downloaded automatically on first launch if it isn't already installed.

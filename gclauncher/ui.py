@@ -504,6 +504,8 @@ class MainWindow(QMainWindow):
             return
         color = "#5fd38d" if st.online else "#ef6b6b"
         self.status.setText(f'<span style="color:{color}">●</span> {st.describe()}')
+        self.server_version = st.version if st.online else ""
+        self.refresh_game_state()
 
     # -- game folder -------------------------------------------------------------
     def pick_game_dir(self):
@@ -520,7 +522,15 @@ class MainWindow(QMainWindow):
     def refresh_game_state(self):
         exe = patch.find_game_exe(self.cfg.game_dir)
         if exe:
-            self.game_state.setText(f"✔ {exe.name} found")
+            ver = patch.game_version(self.cfg.game_dir)
+            text = f"✔ {exe.name} found"
+            if ver:
+                text += f" · version {ver}"
+                srv_ver = getattr(self, "server_version", "")
+                if srv_ver and srv_ver != ver:
+                    text += (f'  <span style="color:#f5c35b">⚠ server runs {srv_ver}; '
+                             "versions must match</span>")
+            self.game_state.setText(text)
         elif self.cfg.game_dir:
             self.game_state.setText("✘ no GenshinImpact.exe / YuanShen.exe in this folder")
         else:

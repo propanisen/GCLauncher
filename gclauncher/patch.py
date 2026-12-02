@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import shutil
 import urllib.request
 from dataclasses import dataclass
@@ -43,6 +44,19 @@ def find_game_exe(game_dir: Path | None) -> Path | None:
     if not game_dir:
         return None
     return next((game_dir / e for e in GAME_EXES if (game_dir / e).is_file()), None)
+
+
+def game_version(game_dir: Path | None) -> str | None:
+    """Read the client version (e.g. '7.2.0') from the game's globalgamemanagers."""
+    exe = find_game_exe(game_dir)
+    if not exe:
+        return None
+    ggm = exe.parent / f"{exe.stem}_Data" / "globalgamemanagers"
+    try:
+        m = re.search(rb"(\d+\.\d+\.\d+)_\d+_\d+", ggm.read_bytes())
+    except OSError:
+        return None
+    return m.group(1).decode() if m else None
 
 
 # ---------------------------------------------------------------------------
