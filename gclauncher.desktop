@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=GCLauncher
+Comment=Grasscutter private server launcher
+Exec=gclauncher
+Icon=gclauncher
+Terminal=false
+Categories=Game;

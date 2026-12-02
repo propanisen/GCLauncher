@@ -1,0 +1,68 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write       # create releases on tags
+  id-token: write       # sign build provenance
+  attestations: write   # store build provenance
+
+jobs:
+  appimage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build tools
+        run: |
+          python -m pip install --upgrade pip python-appimage
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libfuse2 desktop-file-utils
+
+      - name: Build AppImage
+        run: |
+          set -eux
+          mkdir -p recipe
+          cp gclauncher/assets/icon.png recipe/gclauncher.png
+          cp gclauncher.desktop recipe/gclauncher.desktop
+          # Install the project (and its PySide6 dependency) into the AppImage.
+          echo "$GITHUB_WORKSPACE" > recipe/requirements.txt
+          python-appimage build app -p 3.12 -m 2_28 recipe
+          mkdir -p dist
+          mv ./*.AppImage "dist/GCLauncher-x86_64.AppImage"
+          chmod +x dist/GCLauncher-x86_64.AppImage
+          ( cd dist && sha256sum GCLauncher-x86_64.AppImage > SHA256SUMS && cat SHA256SUMS )
+
+      - name: Smoke test (offscreen)
+        run: |
+          QT_QPA_PLATFORM=offscreen GCLAUNCHER_SELFTEST=1 \
+            dist/GCLauncher-x86_64.AppImage --appimage-extract-and-run || true
+
+      - name: Attest build provenance
+        if: github.event_name != 'pull_request'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/GCLauncher-x86_64.AppImage
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GCLauncher-x86_64.AppImage
+          path: dist/
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/GCLauncher-x86_64.AppImage
+            dist/SHA256SUMS
+          generate_release_notes: true

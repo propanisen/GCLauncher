@@ -1,0 +1,105 @@
+<div align="center">
+
+# GCLauncher
+
+**A Linux launcher for Grasscutter-based Genshin Impact private servers.**
+
+Pick a server, press play. GCLauncher runs the Windows game through Proton, swaps in the
+client patch for the duration of a session, and restores the original files afterwards —
+your game folder is never left modified.
+
+<img src="docs/screenshot.png" width="760" alt="GCLauncher main window">
+
+</div>
+
+> [!IMPORTANT]
+> This is an unofficial, fan-made tool for **private servers you run yourself**. It is not
+> affiliated with or endorsed by HoYoverse / miHoYo. Private servers violate the game's
+> Terms of Service — never use your official account credentials with one. Running the game
+> on Linux relies on third-party tooling and can break with any game update.
+
+## What it does
+
+- **Server profiles** — store several servers (`host:port`) in a plain `config.ini`; see each
+  one's live status, ping and game version.
+- **One-click play** — launches the game through [umu](https://github.com/Open-Wine-Components/umu-launcher)
+  with [dwproton](https://dawn.wine/dawn-winery/dwproton), applying the Linux fixes current
+  game versions need.
+- **Safe patching** — copies the patch DLL into the game only while it runs, then restores
+  the original `Astrolabe.dll`. An interrupted session is repaired automatically on the next start.
+- **Verifiable patch** — downloads a checksum-verified release DLL, or uses your own locally
+  built one. The DLL carries no server details; the launcher passes the address at runtime.
+- **Self-updating** — the AppImage checks GitHub releases and can replace itself.
+
+## Requirements
+
+- A Linux desktop with Vulkan drivers (tested on Bazzite / NVIDIA).
+- [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher) (`umu-run`), preinstalled on Bazzite.
+- The game files for a matching version (the launcher does not download the game).
+- A running Grasscutter-based server, e.g. [AstaPS](https://github.com/MeChen618/AstaPS).
+- The client patch `ext.dll` — see **[docs/build-patch.md](docs/build-patch.md)**.
+
+dwproton is downloaded automatically on first launch if it isn't already installed.
+
+## Install
+
+### AppImage
+
+Download the latest `GCLauncher-x86_64.AppImage` from the
+[releases page](https://github.com/propanisen/GCLauncher/releases), then:
+
+```sh
+chmod +x GCLauncher-*.AppImage
+./GCLauncher-*.AppImage
+```
+
+On first run it adds a menu entry and icon. It checks for updates on startup and can update itself.
+
+### From source
+
+```sh
+git clone https://github.com/propanisen/GCLauncher.git
+cd GCLauncher
+python3 -m venv .venv
+.venv/bin/pip install -e .
+.venv/bin/gclauncher
+```
+
+## First-run setup
+
+1. **Server** — *Add*, enter your server's host/IP and dispatch port (Grasscutter's default is `8088`).
+2. **Game** — *Browse* to the folder that contains `GenshinImpact.exe`.
+3. **Patch** — build `ext.dll` ([docs/build-patch.md](docs/build-patch.md)) and, under
+   *Settings → Patch*, set source to `file` and point at it. Or leave the source at
+   `release` to download a verified build.
+4. Create an account on your server's console (`account create <name>`), press **PLAY**, and
+   log in with that name and any password.
+
+## How it works
+
+The game is a Windows build, so it runs under Proton. Current versions try to load a
+kernel-level anti-cheat driver on Linux and exit; dwproton plus the right environment let the
+game fetch its security config normally instead. The patch
+([hk4e-patch-universal](https://github.com/propanisen/hk4e-patch-universal)) loads in place of
+the game's `Astrolabe.dll` and redirects the game's dispatch, login and SDK traffic to your
+server, swapping in your server's RSA keys so the client trusts it. GCLauncher wires these
+together, keeps the swap temporary, and never stores anything server-specific in the DLL.
+
+## Credits
+
+- [Grasscutter](https://github.com/Grasscutters/Grasscutter) and the
+  [AstaPS](https://github.com/MeChen618/AstaPS) fork — the server.
+- [hk4e-patch-universal](https://github.com/propanisen/hk4e-patch-universal), continued from
+  work by [xeondev](https://git.xeondev.com/reversedrooms/hk4e-patch), oureveryday, KitsukiDev
+  and capyb2222 — the client patch.
+- [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher) and
+  [dwproton](https://dawn.wine/dawn-winery/dwproton) — running the game on Linux.
+- [xsobhi/genshin-7.1-linux-fix](https://github.com/xsobhi/genshin-7.1-linux-fix) — the
+  analysis behind the anti-cheat/timeout workaround.
+
+All background art and icons in this repository are original and ship under the project's license.
+No game assets are included.
+
+## License
+
+[GPL-3.0-or-later](LICENSE).
