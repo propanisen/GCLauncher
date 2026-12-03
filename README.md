@@ -12,6 +12,8 @@ your game folder is never left modified.
 launcher reads your client's version and warns if it does not match the server's.
 
 <img src="docs/screenshot.png" width="760" alt="GCLauncher main window">
+<br>
+<img src="docs/settings.png" width="560" alt="GCLauncher settings">
 
 </div>
 
@@ -71,13 +73,18 @@ python3 -m venv .venv
 
 ## First-run setup
 
-1. **Server** — *Add*, enter your server's host/IP and dispatch port (Grasscutter's default is `8088`).
-2. **Game** — *Browse* to the folder that contains `GenshinImpact.exe`.
-3. **Patch** — build `ext.dll` ([docs/build-patch.md](docs/build-patch.md)) and, under
-   *Settings → Patch*, set source to `file` and point at it. Or leave the source at
-   `release` to download a verified build.
-4. Create an account on your server's console (`account create <name>`), press **PLAY**, and
+1. **Server** — press **Add server** (or *Settings → Servers*), enter your server's host/IP and
+   dispatch port (Grasscutter's default is `8088`).
+2. **Game** — press **Set game folder** (or *Settings → Game*) and pick the folder that
+   contains `GenshinImpact.exe`.
+3. **Patch** — leave *Settings → Patch* on *Verified release* to download a checksum-verified
+   build, or build `ext.dll` yourself ([docs/build-patch.md](docs/build-patch.md)) and choose
+   *Local file*.
+4. Create an account on your server's console (`account create <name>`), press **Launch**, and
    log in with that name and any password.
+
+The ☰ button next to **Launch** has quick actions for servers, the game folder and the patch;
+the icons on the left open the server list, the patch settings, the game folder and the game log.
 
 ## How it works
 
