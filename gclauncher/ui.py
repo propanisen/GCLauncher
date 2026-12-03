@@ -1,8 +1,9 @@
 """Qt user interface.
 
 Layout follows the usual game-launcher pattern: a full-window background, a slim icon
-sidebar on the left, a bottom bar with the server picker and a large launch button, and a
-categorized settings panel that opens as an overlay.
+sidebar on the left, a news box, a bottom bar with the server picker, a status card and a large
+launch button with a quick-actions menu, and a categorized settings panel that opens as an
+overlay.
 """
 
 from __future__ import annotations
@@ -17,12 +18,12 @@ from PySide6.QtGui import QDesktopServices, QFont, QIcon, QPainter, QPalette, QC
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QDialog, QFileDialog, QFormLayout, QFrame, QHBoxLayout, QLabel,
-    QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit,
-    QProgressBar, QPushButton, QSpinBox, QStackedWidget, QToolButton, QVBoxLayout, QWidget,
+    QGridLayout, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox,
+    QPlainTextEdit, QProgressBar, QPushButton, QSpinBox, QStackedWidget, QToolButton, QVBoxLayout, QWidget,
 )
 from shiboken6 import isValid
 
-from . import APP_NAME, PATCH_REPO, __version__, paths, patch, runner, server, updater
+from . import APP_NAME, PATCH_REPO, __version__, news, paths, patch, runner, server, updater
 from .config import Config, Server
 
 REPO_URL = f"https://github.com/{updater.LAUNCHER_REPO}"
@@ -80,6 +81,34 @@ QProgressBar#busy {{
 }}
 QProgressBar#busy::chunk {{ background: {ACCENT}; border-radius: 2px; }}
 #dimmer {{ background: rgba(0, 0, 0, 150); }}
+#card {{
+    background: rgba(12, 16, 26, 170); border: 1px solid rgba(255,255,255,28); border-radius: 12px;
+}}
+#card QLabel#cardtitle {{ font-weight: 700; font-size: 11pt; color: #ffffff; }}
+#card QLabel#key {{ color: rgba(255,255,255,140); font-size: 9.5pt; }}
+#card QLabel#val {{ color: rgba(255,255,255,225); font-size: 9.5pt; }}
+#newsitem {{ background: transparent; border: none; border-radius: 8px; }}
+#newsitem:hover {{ background: rgba(255,255,255,22); }}
+QLabel#newsmeta {{ color: {ACCENT}; font-size: 8.5pt; font-weight: 600; }}
+QLabel#newstitle {{ color: #ffffff; font-weight: 600; }}
+QLabel#newssum {{ color: rgba(255,255,255,170); font-size: 9pt; }}
+QToolButton#mini {{
+    background: rgba(255,255,255,30); border: 1px solid rgba(255,255,255,60); border-radius: 17px;
+}}
+QToolButton#mini:hover {{ border-color: {ACCENT}; background: rgba(255,255,255,45); }}
+QToolButton#minidark {{ background: transparent; border: none; border-radius: 13px; }}
+QToolButton#minidark:hover {{ background: rgba(255,255,255,35); }}
+QToolButton#menubtn {{
+    border: none; border-radius: 10px; min-height: 64px; min-width: 64px;
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {ACCENT}, stop:1 {ACCENT_2});
+}}
+QToolButton#menubtn:hover {{ background: #ffd76e; }}
+QToolButton#menubtn::menu-indicator {{ image: none; }}
+QMenu {{ background: #232838; color: #f2f4f8; border: 1px solid rgba(255,255,255,40); padding: 6px; }}
+QMenu::item {{ padding: 7px 22px 7px 14px; border-radius: 6px; }}
+QMenu::item:selected {{ background: #4a5470; }}
+QMenu::item:disabled {{ color: #7d8194; }}
+QMenu::separator {{ height: 1px; background: rgba(255,255,255,30); margin: 5px 8px; }}
 
 
 /* ---------- light panels: settings, server editor, config editor ---------- */
@@ -132,6 +161,10 @@ _SVG = {
             'M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
     "link": '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
     "close": '<path d="M6 6l12 12M18 6L6 18"/>',
+    "plus": '<path d="M12 5v14M5 12h14"/>',
+    "edit": '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+    "menu": '<path d="M4 7h16M4 12h16M4 17h16"/>',
+    "refresh": '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
 }
 
 
@@ -691,6 +724,21 @@ class Background(QLabel):
             self.clear()
 
 
+class NewsEntry(QFrame):
+    """One release in the news box; a click opens its page."""
+
+    def __init__(self, url: str):
+        super().__init__(objectName="newsitem")
+        self.url = url
+        self.setCursor(Qt.PointingHandCursor)
+        self.setToolTip(url)
+
+    def mouseReleaseEvent(self, e):  # noqa: N802
+        if e.button() == Qt.LeftButton and self.rect().contains(e.position().toPoint()):
+            QDesktopServices.openUrl(QUrl(self.url))
+        super().mouseReleaseEvent(e)
+
+
 def _styled(w: QWidget) -> QWidget:
     w.setAttribute(Qt.WA_StyledBackground, True)
     return w
@@ -727,11 +775,16 @@ class MainWindow(QMainWindow):
         main.setContentsMargins(0, 0, 0, 0)
         main.setSpacing(0)
         main.addLayout(self._build_topbar())
-        main.addStretch(1)
+        middle = QHBoxLayout()
+        middle.setContentsMargins(32, 18, 32, 0)
+        middle.addWidget(self._build_news(), alignment=Qt.AlignTop)
+        middle.addStretch(1)
+        main.addLayout(middle, 1)
         main.addWidget(self._build_bottombar())
         h.addLayout(main, 1)
 
         self.bg.set_image(cfg.get("background"))
+        self.refresh_news()
         self.reload_servers()
         self.refresh_game_state()
         self.recover_crashed_session()
@@ -801,31 +854,80 @@ class MainWindow(QMainWindow):
         top.addWidget(gear, alignment=Qt.AlignTop)
         return top
 
-    def _build_bottombar(self) -> QWidget:
-        bar = _styled(QWidget(objectName="bottombar"))
-        bar.setMinimumHeight(170)
-        h = QHBoxLayout(bar)
-        h.setContentsMargins(32, 40, 40, 30)
+    def _mini_button(self, icon: str, tip: str, slot, name: str = "mini", size: int = 34) -> QToolButton:
+        b = QToolButton(objectName=name)
+        b.setIcon(svg_icon(icon))
+        b.setIconSize(QSize(size // 2, size // 2))
+        b.setFixedSize(size, size)
+        b.setToolTip(tip)
+        b.setCursor(Qt.PointingHandCursor)
+        b.clicked.connect(slot)
+        return b
 
-        left = QVBoxLayout()
-        left.setSpacing(6)
-        left.addStretch()
+    def _build_news(self) -> QWidget:
+        card = _styled(QFrame(objectName="card"))
+        card.setFixedWidth(430)
+        v = QVBoxLayout(card)
+        v.setContentsMargins(16, 12, 10, 12)
+        v.setSpacing(4)
+        head = QHBoxLayout()
+        head.addWidget(QLabel("News", objectName="cardtitle"))
+        head.addStretch()
+        head.addWidget(self._mini_button("refresh", "Reload news", self.refresh_news, "minidark", 26))
+        v.addLayout(head)
+        self.news_list = QVBoxLayout()
+        self.news_list.setSpacing(2)
+        v.addLayout(self.news_list)
+        self.news_empty = QLabel("Loading…", objectName="newssum")
+        v.addWidget(self.news_empty)
+        return card
+
+    def _build_status_card(self) -> QWidget:
+        card = _styled(QFrame(objectName="card"))
+        g = QGridLayout(card)
+        g.setContentsMargins(16, 12, 16, 12)
+        g.setHorizontalSpacing(14)
+        g.setVerticalSpacing(5)
+
         srow = QHBoxLayout()
+        srow.setSpacing(8)
         self.server_box = QComboBox(objectName="serverbox")
         self.server_box.setCursor(Qt.PointingHandCursor)
         self.server_box.currentTextChanged.connect(self.on_server_changed)
         srow.addWidget(self.server_box)
-        srow.addSpacing(10)
-        self.status = QLabel("…", objectName="serverstatus")
-        self.status.setTextFormat(Qt.RichText)
-        srow.addWidget(self.status)
+        srow.addWidget(self._mini_button("plus", "Add server", self.add_server))
+        self.edit_server_btn = self._mini_button("edit", "Edit this server", self.edit_server)
+        srow.addWidget(self.edit_server_btn)
         srow.addStretch()
-        left.addLayout(srow)
-        self.game_state = QLabel("", objectName="hint")
-        self.game_state.setTextFormat(Qt.RichText)
-        left.addWidget(self.game_state)
-        self.patch_label = QLabel("Patch: checking…", objectName="hint")
-        left.addWidget(self.patch_label)
+        g.addLayout(srow, 0, 0, 1, 2)
+
+        def row(r: int, key: str) -> QLabel:
+            g.addWidget(QLabel(key, objectName="key"), r, 0, Qt.AlignTop)
+            val = QLabel("…", objectName="val")
+            val.setTextFormat(Qt.RichText)
+            val.setWordWrap(True)
+            g.addWidget(val, r, 1)
+            return val
+
+        self.status = row(1, "Server")
+        self.game_state = row(2, "Game")
+        self.patch_label = row(3, "Patch")
+        self.proton_label = row(4, "Proton")
+        g.setColumnStretch(1, 1)
+        return card
+
+    def _build_bottombar(self) -> QWidget:
+        bar = _styled(QWidget(objectName="bottombar"))
+        bar.setMinimumHeight(200)
+        h = QHBoxLayout(bar)
+        h.setContentsMargins(32, 30, 40, 28)
+        h.setSpacing(24)
+
+        left = QVBoxLayout()
+        left.addStretch()
+        status_card = self._build_status_card()
+        status_card.setMaximumWidth(620)
+        left.addWidget(status_card)
         h.addLayout(left, 1)
 
         right = QVBoxLayout()
@@ -837,11 +939,22 @@ class MainWindow(QMainWindow):
         self.busy.setFixedHeight(4)
         self.busy.hide()
         right.addWidget(self.busy)
+        launch_row = QHBoxLayout()
+        launch_row.setSpacing(8)
         self.play = QPushButton("Launch", objectName="launch")
         self.play.setCursor(Qt.PointingHandCursor)
         self.play.setMinimumWidth(300)
         self.play.clicked.connect(self.on_launch_clicked)
-        right.addWidget(self.play)
+        launch_row.addWidget(self.play)
+        self.menu_btn = QToolButton(objectName="menubtn")
+        self.menu_btn.setIcon(svg_icon("menu", "#3a2d0b"))
+        self.menu_btn.setIconSize(QSize(24, 24))
+        self.menu_btn.setToolTip("Quick actions")
+        self.menu_btn.setCursor(Qt.PointingHandCursor)
+        self.menu_btn.setPopupMode(QToolButton.InstantPopup)
+        self.menu_btn.setMenu(self._build_quick_menu())
+        launch_row.addWidget(self.menu_btn)
+        right.addLayout(launch_row)
         self.play_hint = QLabel("", objectName="hint")
         self.play_hint.setAlignment(Qt.AlignRight)
         self.play_hint.setWordWrap(True)
@@ -849,6 +962,29 @@ class MainWindow(QMainWindow):
         right.addWidget(self.play_hint, alignment=Qt.AlignRight)
         h.addLayout(right)
         return bar
+
+    def _build_quick_menu(self) -> QMenu:
+        """Actions only; every setting stays behind the gear."""
+        m = QMenu(self)
+        self.act_patch = m.addAction("Update patch now", lambda: self.load_patch(online=True))
+        self.act_restore = m.addAction("Restore original game files", self.restore_game_files)
+        self.act_proton = m.addAction("Download / update dwproton", self.download_proton)
+        m.addSeparator()
+        m.addAction("Open game folder", self.open_game_folder)
+        m.addAction("Open game log", lambda: open_path(paths.GAME_LOG))
+        m.addAction("Open Wine prefix", lambda: open_path(self.cfg.prefix))
+        m.addAction("Open config folder", lambda: open_path(paths.CONFIG_DIR))
+        m.addSeparator()
+        m.addAction("Settings…", lambda: self.open_settings())
+        m.aboutToShow.connect(self._update_quick_menu)
+        return m
+
+    def _update_quick_menu(self):
+        idle = self.proc is None
+        for act in (self.act_patch, self.act_restore, self.act_proton):
+            act.setEnabled(idle)
+        gd = self.cfg.game_dir
+        self.act_restore.setEnabled(idle and bool(gd) and patch.is_applied(gd))
 
     # -- self update -------------------------------------------------------------
     def _on_update_check(self, up):
@@ -900,8 +1036,30 @@ class MainWindow(QMainWindow):
         if active:
             self.server_box.setCurrentText(active)
         self.server_box.setVisible(self.server_box.count() > 0)
+        self.edit_server_btn.setVisible(self.server_box.count() > 0)
         self.server_box.blockSignals(False)
         self.on_server_changed(self.server_box.currentText())
+
+    def add_server(self):
+        dlg = ServerDialog(self)
+        if dlg.exec():
+            srv = dlg.value()
+            self.cfg.save_server(srv)
+            self.cfg.set("active_server", srv.name)
+            self.cfg.save()
+            self.reload_servers(select=srv.name)
+
+    def edit_server(self):
+        srv = self.current_server()
+        if not srv:
+            return self.add_server()
+        dlg = ServerDialog(self, srv)
+        if dlg.exec():
+            new = dlg.value()
+            self.cfg.save_server(new, old_name=srv.name)
+            self.cfg.set("active_server", new.name)
+            self.cfg.save()
+            self.reload_servers(select=new.name)
 
     def current_server(self) -> Server | None:
         return self.cfg.server(self.server_box.currentText())
@@ -918,7 +1076,7 @@ class MainWindow(QMainWindow):
     def refresh_status(self):
         srv = self.current_server()
         if not srv:
-            self.status.setText("No server yet — add one to get started.")
+            self.status.setText("No server yet — add one with ＋.")
             return
         name = srv.name
         run_bg(lambda: server.probe(srv), lambda st: self._show_status(name, st))
@@ -940,7 +1098,67 @@ class MainWindow(QMainWindow):
 
     def refresh_game_state(self):
         self.game_state.setText(game_state_text(self.cfg.game_dir, self.server_version))
+        self.refresh_proton_state()
         self.update_play_state()
+
+    def refresh_proton_state(self):
+        chosen = self.cfg.get("proton")
+        if chosen:
+            self.proton_label.setText(chosen)
+        elif (installed := runner.installed_dwproton()):
+            self.proton_label.setText(f"✔ {installed.name} (automatic)")
+        else:
+            self.proton_label.setText("dwproton is downloaded on first launch")
+
+    def restore_game_files(self):
+        gd = self.cfg.game_dir
+        restored = bool(gd) and patch.restore(gd)
+        self.play_hint.setText("Original game files restored." if restored
+                               else "Nothing to restore — the game files are original.")
+
+    def download_proton(self):
+        self._set_busy(True)
+        self.play_hint.setText("Downloading dwproton…")
+
+        def done(path):
+            self._set_busy(False)
+            self.play_hint.setText(f"dwproton ready: {Path(path).name}")
+            self.refresh_proton_state()
+
+        def failed(msg):
+            self._set_busy(False)
+            self.play_hint.setText(f"dwproton download failed: {msg}")
+        run_bg(lambda: runner.ensure_dwproton(progress=self.progress.emit), done, failed, owner=self)
+
+    # -- news --------------------------------------------------------------------
+    def refresh_news(self):
+        cached = news.cached_news()
+        if cached:
+            self._show_news(cached)
+        run_bg(news.fetch, self._show_news, owner=self)
+
+    def _show_news(self, items: list[news.NewsItem]):
+        while self.news_list.count():
+            w = self.news_list.takeAt(0).widget()
+            if w:
+                w.deleteLater()
+        self.news_empty.setVisible(not items)
+        self.news_empty.setText("No news — GitHub could not be reached.")
+        for item in news.pick(items):
+            self.news_list.addWidget(self._news_entry(item))
+
+    def _news_entry(self, item: news.NewsItem) -> QWidget:
+        entry = _styled(NewsEntry(item.url))
+        v = QVBoxLayout(entry)
+        v.setContentsMargins(8, 6, 8, 6)
+        v.setSpacing(1)
+        for text, name in ((f"{item.source.upper()} · {item.date}", "newsmeta"),
+                           (item.title, "newstitle"), (item.summary, "newssum")):
+            if text:
+                lbl = QLabel(text, objectName=name)
+                lbl.setWordWrap(True)
+                v.addWidget(lbl)
+        return entry
 
     def recover_crashed_session(self):
         gd = self.cfg.game_dir
@@ -950,7 +1168,7 @@ class MainWindow(QMainWindow):
 
     # -- patch -------------------------------------------------------------------
     def load_patch(self, online: bool):
-        self.patch_label.setText("Patch: checking…")
+        self.patch_label.setText("checking…")
         if self.cfg.get("patch_source") == "file":
             try:
                 self._patch_ready(patch.custom_patch(Path(self.cfg.get("patch_file")).expanduser()))
@@ -972,15 +1190,15 @@ class MainWindow(QMainWindow):
         self.patch_info = info
         if info:
             check = "✔ verified" if info.source == "release" else "⚠ unverified custom file"
-            self.patch_label.setText(f"Patch: {info.short()}  {check}")
+            self.patch_label.setText(f"{info.short()}  {check}")
         else:
-            self.patch_label.setText("Patch: none available")
+            self.patch_label.setText("none available")
         self.update_play_state()
 
     def _patch_failed(self, msg: str):
         self.patch_info = None
         hint = " — build ext.dll (docs/build-patch.md) and set it under Settings → Patch"
-        self.patch_label.setText(f"Patch: ✘ {msg}{hint if self.cfg.get('patch_source') == 'release' else ''}")
+        self.patch_label.setText(f"✘ {msg}{hint if self.cfg.get('patch_source') == 'release' else ''}")
         self.update_play_state()
 
     # -- launch ------------------------------------------------------------------
@@ -991,7 +1209,7 @@ class MainWindow(QMainWindow):
         self._launch_action = None
         if not self.current_server():
             self.play.setText("Add server")
-            self._launch_action = lambda: self.open_settings("Servers")
+            self._launch_action = self.add_server
             self.play.setEnabled(True)
         elif not patch.find_game_exe(self.cfg.game_dir):
             self.play.setText("Set game folder")

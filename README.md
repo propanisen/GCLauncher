@@ -73,7 +73,7 @@ python3 -m venv .venv
 
 ## First-run setup
 
-1. **Server** — press **Add server** (it opens *Settings → Servers*), enter your server's host/IP and
+1. **Server** — press **Add server** (or ＋ next to the server list), enter your server's host/IP and
    dispatch port (Grasscutter's default is `8088`).
 2. **Game** — press **Set game folder** (it opens *Settings → Game*) and pick the folder that
    contains `GenshinImpact.exe`.
@@ -83,8 +83,17 @@ python3 -m venv .venv
 4. Create an account on your server's console (`account create <name>`), press **Launch**, and
    log in with that name and any password.
 
-Everything you can configure is behind the ⚙ button. The icons on the left only open things:
-the game folder, the game log and this project's page.
+The main window shows:
+
+- **News** — the latest releases of the server and of the launcher; click one to read it on
+  GitHub. It shows the last list it got when GitHub cannot be reached.
+- **Status** — the selected server (online, ping, game version, players), the game folder, the
+  patch and the Proton build. ＋ and ✎ next to the server list add or edit a server directly.
+- **☰ next to Launch** — quick actions: update the patch, restore the original game files after
+  a crash, download or update dwproton, and open the game folder, game log, Wine prefix or
+  config folder.
+
+Every setting is behind the ⚙ button.
 
 ## How it works
 
