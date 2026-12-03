@@ -17,7 +17,7 @@ from PySide6.QtGui import QDesktopServices, QFont, QIcon, QPainter, QPalette, QC
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QDialog, QFileDialog, QFormLayout, QFrame, QHBoxLayout, QLabel,
-    QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox, QPlainTextEdit,
+    QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit,
     QProgressBar, QPushButton, QSpinBox, QStackedWidget, QToolButton, QVBoxLayout, QWidget,
 )
 from shiboken6 import isValid
@@ -67,9 +67,7 @@ QPushButton#update {{
 QPushButton#update:hover {{ background: rgba(91,224,160,0.36); }}
 QPushButton#launch {{
     font-size: 17pt; font-weight: 700; color: #3a2d0b; border: none;
-    border-top-left-radius: 10px; border-bottom-left-radius: 10px;
-    border-top-right-radius: 0; border-bottom-right-radius: 0;
-    padding: 0 56px; min-height: 64px;
+    border-radius: 10px; padding: 0 64px; min-height: 64px;
     background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {ACCENT}, stop:1 {ACCENT_2});
 }}
 QPushButton#launch:hover {{
@@ -77,27 +75,12 @@ QPushButton#launch:hover {{
 }}
 QPushButton#launch:pressed {{ background: {ACCENT_2}; }}
 QPushButton#launch:disabled {{ background: #8a8576; color: #4d4a42; }}
-QToolButton#launchmenu {{
-    border: none; border-left: 1px solid rgba(58,45,11,70);
-    border-top-right-radius: 10px; border-bottom-right-radius: 10px;
-    min-width: 54px; min-height: 64px;
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {ACCENT}, stop:1 {ACCENT_2});
-}}
-QToolButton#launchmenu:hover {{ background: #ffd76e; }}
-QToolButton#launchmenu::menu-indicator {{ image: none; }}
 QProgressBar#busy {{
     background: rgba(255,255,255,40); border: none; border-radius: 2px; max-height: 4px;
 }}
 QProgressBar#busy::chunk {{ background: {ACCENT}; border-radius: 2px; }}
 #dimmer {{ background: rgba(0, 0, 0, 150); }}
 
-QMenu {{
-    background: #2a2f3d; color: #f2f4f8; border: 1px solid rgba(255,255,255,30);
-    border-radius: 8px; padding: 6px;
-}}
-QMenu::item {{ padding: 7px 22px; border-radius: 5px; }}
-QMenu::item:selected {{ background: rgba(255,203,77,0.25); }}
-QMenu::separator {{ height: 1px; background: rgba(255,255,255,30); margin: 5px 8px; }}
 
 /* ---------- light panels: settings, server editor, config editor ---------- */
 #panel, QDialog#light {{ background: {PAPER}; }}
@@ -143,15 +126,11 @@ QDialog#light QLineEdit, QDialog#light QSpinBox, QDialog#light QPlainTextEdit {{
 # ---------------------------------------------------------------------------
 
 _SVG = {
-    "server": '<rect x="4" y="4" width="16" height="6" rx="1.5"/><rect x="4" y="14" width="16" height="6" rx="1.5"/>'
-              '<circle cx="8" cy="7" r=".6"/><circle cx="8" cy="17" r=".6"/>',
-    "patch": '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
     "folder": '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
     "log": '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
-    "info": '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
     "gear": '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3'
             'M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
-    "menu": '<path d="M5 7h14M5 12h14M5 17h14"/>',
+    "link": '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
     "close": '<path d="M6 6l12 12M18 6L6 18"/>',
 }
 
@@ -789,12 +768,11 @@ class MainWindow(QMainWindow):
             logo.setToolTip(f"{APP_NAME} {__version__}")
             v.addWidget(logo, alignment=Qt.AlignHCenter)
             v.addSpacing(14)
-        v.addWidget(self._side_button("server", "Servers", lambda: self.open_settings("Servers")))
-        v.addWidget(self._side_button("patch", "Patch", lambda: self.open_settings("Patch")))
         v.addWidget(self._side_button("folder", "Open game folder", self.open_game_folder))
         v.addWidget(self._side_button("log", "Open game log", lambda: open_path(paths.GAME_LOG)))
         v.addStretch()
-        v.addWidget(self._side_button("info", "About", lambda: self.open_settings("About")))
+        v.addWidget(self._side_button(
+            "link", "GCLauncher on GitHub", lambda: QDesktopServices.openUrl(QUrl(REPO_URL))))
         return side
 
     def _build_topbar(self) -> QHBoxLayout:
@@ -859,21 +837,11 @@ class MainWindow(QMainWindow):
         self.busy.setFixedHeight(4)
         self.busy.hide()
         right.addWidget(self.busy)
-        lrow = QHBoxLayout()
-        lrow.setSpacing(0)
         self.play = QPushButton("Launch", objectName="launch")
         self.play.setCursor(Qt.PointingHandCursor)
-        self.play.setMinimumWidth(250)
+        self.play.setMinimumWidth(300)
         self.play.clicked.connect(self.on_launch_clicked)
-        lrow.addWidget(self.play)
-        self.menu_btn = QToolButton(objectName="launchmenu")
-        self.menu_btn.setIcon(svg_icon("menu", "#3a2d0b"))
-        self.menu_btn.setIconSize(QSize(22, 22))
-        self.menu_btn.setCursor(Qt.PointingHandCursor)
-        self.menu_btn.setPopupMode(QToolButton.InstantPopup)
-        self.menu_btn.setMenu(self._build_menu())
-        lrow.addWidget(self.menu_btn)
-        right.addLayout(lrow)
+        right.addWidget(self.play)
         self.play_hint = QLabel("", objectName="hint")
         self.play_hint.setAlignment(Qt.AlignRight)
         self.play_hint.setWordWrap(True)
@@ -881,21 +849,6 @@ class MainWindow(QMainWindow):
         right.addWidget(self.play_hint, alignment=Qt.AlignRight)
         h.addLayout(right)
         return bar
-
-    def _build_menu(self) -> QMenu:
-        m = QMenu(self)
-        m.addAction("Add server…", self.add_server)
-        m.addAction("Edit server…", self.edit_server)
-        m.addAction("Remove server", self.remove_server)
-        m.addSeparator()
-        m.addAction("Game folder…", lambda: self.open_settings("Game"))
-        m.addAction("Open game folder", self.open_game_folder)
-        m.addSeparator()
-        m.addAction("Check for new patch", lambda: self.load_patch(online=True))
-        m.addAction("Refresh server status", self.refresh_status)
-        m.addSeparator()
-        m.addAction("Settings", lambda: self.open_settings())
-        return m
 
     # -- self update -------------------------------------------------------------
     def _on_update_check(self, up):
@@ -960,32 +913,6 @@ class MainWindow(QMainWindow):
         self.server_version = ""
         self.refresh_status()
         self.refresh_game_state()
-
-    def add_server(self):
-        dlg = ServerDialog(self)
-        if dlg.exec():
-            srv = dlg.value()
-            self.cfg.save_server(srv)
-            self.cfg.save()
-            self.reload_servers(select=srv.name)
-
-    def edit_server(self):
-        srv = self.current_server()
-        if not srv:
-            return self.add_server()
-        dlg = ServerDialog(self, srv)
-        if dlg.exec():
-            new = dlg.value()
-            self.cfg.save_server(new, old_name=srv.name)
-            self.cfg.save()
-            self.reload_servers(select=new.name)
-
-    def remove_server(self):
-        srv = self.current_server()
-        if srv and QMessageBox.question(self, "Remove server", f"Remove '{srv.name}'?") == QMessageBox.Yes:
-            self.cfg.remove_server(srv.name)
-            self.cfg.save()
-            self.reload_servers()
 
     @Slot()
     def refresh_status(self):
@@ -1064,7 +991,7 @@ class MainWindow(QMainWindow):
         self._launch_action = None
         if not self.current_server():
             self.play.setText("Add server")
-            self._launch_action = self.add_server
+            self._launch_action = lambda: self.open_settings("Servers")
             self.play.setEnabled(True)
         elif not patch.find_game_exe(self.cfg.game_dir):
             self.play.setText("Set game folder")
@@ -1090,7 +1017,6 @@ class MainWindow(QMainWindow):
 
     def _set_busy(self, busy: bool):
         self.busy.setVisible(busy)
-        self.menu_btn.setEnabled(not busy and not self.proc)
 
     def start_game(self):
         srv, gd = self.current_server(), self.cfg.game_dir

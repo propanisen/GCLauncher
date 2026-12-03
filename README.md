@@ -73,9 +73,9 @@ python3 -m venv .venv
 
 ## First-run setup
 
-1. **Server** — press **Add server** (or *Settings → Servers*), enter your server's host/IP and
+1. **Server** — press **Add server** (it opens *Settings → Servers*), enter your server's host/IP and
    dispatch port (Grasscutter's default is `8088`).
-2. **Game** — press **Set game folder** (or *Settings → Game*) and pick the folder that
+2. **Game** — press **Set game folder** (it opens *Settings → Game*) and pick the folder that
    contains `GenshinImpact.exe`.
 3. **Patch** — leave *Settings → Patch* on *Verified release* to download a checksum-verified
    build, or build `ext.dll` yourself ([docs/build-patch.md](docs/build-patch.md)) and choose
@@ -83,8 +83,8 @@ python3 -m venv .venv
 4. Create an account on your server's console (`account create <name>`), press **Launch**, and
    log in with that name and any password.
 
-The ☰ button next to **Launch** has quick actions for servers, the game folder and the patch;
-the icons on the left open the server list, the patch settings, the game folder and the game log.
+Everything you can configure is behind the ⚙ button. The icons on the left only open things:
+the game folder, the game log and this project's page.
 
 ## How it works
 

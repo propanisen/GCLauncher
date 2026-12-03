@@ -1,6 +1,6 @@
 """GCLauncher - a Linux launcher for Grasscutter-based private servers."""
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 APP_NAME = "GCLauncher"
 APP_ID = "gclauncher"
 PATCH_REPO = "propanisen/hk4e-patch-universal"
