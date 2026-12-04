@@ -42,7 +42,9 @@ launcher reads your client's version and warns if it does not match the server's
 - [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher) (`umu-run`), preinstalled on Bazzite.
 - The **Genshin Impact 7.2.0** game files (the launcher does not download the game). The client
   version must match the server's.
-- A running Grasscutter-based server, e.g. [AstaPS](https://github.com/MeChen618/AstaPS) (7.2.0).
+- A running Grasscutter-based server for 7.2.0, e.g.
+  [propanisen/Grasscutter](https://github.com/propanisen/Grasscutter) ("Grasscutter 7.2.0", built
+  for playing the story) or [AstaPS](https://github.com/MeChen618/AstaPS).
 - The client patch `ext.dll` — see **[docs/build-patch.md](docs/build-patch.md)**.
 
 dwproton is downloaded automatically on first launch if it isn't already installed.
@@ -107,8 +109,9 @@ together, keeps the swap temporary, and never stores anything server-specific in
 
 ## Credits
 
-- [Grasscutter](https://github.com/Grasscutters/Grasscutter) and the
-  [AstaPS](https://github.com/MeChen618/AstaPS) fork — the server.
+- [Grasscutter](https://github.com/Grasscutters/Grasscutter) and its forks
+  [propanisen/Grasscutter](https://github.com/propanisen/Grasscutter) and
+  [AstaPS](https://github.com/MeChen618/AstaPS) — the server.
 - [hk4e-patch-universal](https://github.com/propanisen/hk4e-patch-universal), continued from
   work by [xeondev](https://git.xeondev.com/reversedrooms/hk4e-patch), oureveryday, KitsukiDev
   and capyb2222 — the client patch.
