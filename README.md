@@ -120,8 +120,10 @@ together, keeps the swap temporary, and never stores anything server-specific in
 - [xsobhi/genshin-7.1-linux-fix](https://github.com/xsobhi/genshin-7.1-linux-fix) — the
   analysis behind the anti-cheat/timeout workaround.
 
-All background art and icons in this repository are original and ship under the project's license.
-No game assets are included.
+The default background, an illustration by andsproject
+(Pixabay image 8435340), comes from [Pixabay](https://pixabay.com/) and is used under the
+[Pixabay Content License](https://pixabay.com/service/license-summary/), not under the GPL. The
+icons are original and ship under the project's license. No game assets are included.
 
 ## License
 
