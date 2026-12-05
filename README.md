@@ -61,7 +61,8 @@ chmod +x GCLauncher-*.AppImage
 ./GCLauncher-*.AppImage
 ```
 
-On first run it adds a menu entry and icon. It checks for updates on startup and can update itself.
+On first run it adds a menu entry and icon. It checks for updates on startup and can update itself:
+the update button downloads the new version, then turns into a restart button.
 
 ### From source
 

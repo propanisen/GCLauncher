@@ -755,6 +755,7 @@ class MainWindow(QMainWindow):
         self.patch_info: patch.PatchInfo | None = None
         self.server_version = ""
         self.update_info: updater.Update | None = None
+        self._restart_path: Path | None = None  # updated AppImage waiting for a restart
         self._launch_action = None
         self.setWindowTitle(f"{APP_NAME} {__version__}")
         self.resize(1280, 720)
@@ -988,6 +989,8 @@ class MainWindow(QMainWindow):
 
     # -- self update -------------------------------------------------------------
     def _on_update_check(self, up):
+        if self._restart_path:
+            return  # an update is already installed and waits for the restart
         self.update_info = up
         if up:
             self.update_btn.setText(f"⬆  Update to v{up.version}")
@@ -1000,18 +1003,37 @@ class MainWindow(QMainWindow):
         if not updater.running_appimage():
             QDesktopServices.openUrl(QUrl(up.url))
             return
+        if self._restart_path:
+            self.restart_launcher()
+            return
         if QMessageBox.question(self, APP_NAME,
                                 f"Download and install GCLauncher v{up.version}?\n"
-                                "The launcher will replace itself and ask you to restart."
+                                "When it is done, a restart button appears here."
                                 ) != QMessageBox.Yes:
             return
         self.update_btn.setEnabled(False)
-        self.update_btn.setText("Updating…")
+        self.update_btn.setText("Downloading update…")
         run_bg(lambda: updater.apply_appimage_update(up), self._update_done, self._update_failed)
 
-    def _update_done(self, _path):
-        QMessageBox.information(self, APP_NAME, "Update installed. Please restart GCLauncher.")
-        self.update_btn.setText("Restart to apply")
+    def _update_done(self, path):
+        self._restart_path = path
+        self.update_btn.setEnabled(True)
+        self.update_btn.setText(f"↻  Restart to v{self.update_info.version}")
+        self.update_btn.setToolTip("The update is installed. Restart the launcher to use it.")
+
+    def restart_launcher(self):
+        """Start the updated AppImage and close this instance."""
+        if self.proc and self.proc.poll() is None:
+            QMessageBox.information(self, APP_NAME, "The game is still running. Close the game "
+                                    "first, then restart the launcher.")
+            return
+        try:
+            updater.start_detached(self._restart_path)
+        except OSError as exc:
+            QMessageBox.warning(self, APP_NAME, f"Could not restart: {exc}\n"
+                                "Please start GCLauncher again yourself.")
+            return
+        QApplication.quit()
 
     def _update_failed(self, msg):
         self.update_btn.setEnabled(True)

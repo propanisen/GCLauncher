@@ -90,6 +90,20 @@ def apply_appimage_update(up: Update) -> Path:
     return target
 
 
+# Set by the AppImage runtime and python-appimage's AppRun for the running copy only.
+_APPIMAGE_ENV = ("APPDIR", "APPIMAGE", "ARGV0", "OWD", "PYTHONHOME", "PYTHONPATH")
+
+
+def start_detached(appimage: Path) -> None:
+    """Start the (updated) AppImage as a new, independent process."""
+    import subprocess
+
+    env = {k: v for k, v in os.environ.items() if k not in _APPIMAGE_ENV}
+    subprocess.Popen([str(appimage)], env=env, start_new_session=True, close_fds=True,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL)
+
+
 # ---------------------------------------------------------------------------
 # Desktop integration (menu entry + icon) for the AppImage
 # ---------------------------------------------------------------------------
