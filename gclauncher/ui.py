@@ -181,9 +181,13 @@ def svg_icon(name: str, color: str = "#ffffff", size: int = 48) -> QIcon:
     return QIcon(pix)
 
 
+OFFLINE_HINT = "The server does not answer. Launch turns on again once it is back."
+
+
 # ---------------------------------------------------------------------------
 # Background work helper
 # ---------------------------------------------------------------------------
+
 
 class _Bridge(QObject):
     """Lives in the GUI thread; worker threads hand callbacks back through it."""
@@ -754,6 +758,7 @@ class MainWindow(QMainWindow):
         self.proc: subprocess.Popen | None = None
         self.patch_info: patch.PatchInfo | None = None
         self.server_version = ""
+        self.server_online: bool | None = None  # None until the first status check answers
         self.update_info: updater.Update | None = None
         self._restart_path: Path | None = None  # updated AppImage waiting for a restart
         self._launch_action = None
@@ -1091,6 +1096,7 @@ class MainWindow(QMainWindow):
             self.cfg.set("active_server", name)
             self.cfg.save()
         self.server_version = ""
+        self.server_online: bool | None = None  # None until the first status check answers
         self.refresh_status()
         self.refresh_game_state()
 
@@ -1109,6 +1115,7 @@ class MainWindow(QMainWindow):
         color = "#5fd38d" if st.online else "#ef6b6b"
         self.status.setText(f'<span style="color:{color}">●</span> {st.describe()}')
         self.server_version = st.version if st.online else ""
+        self.server_online = st.online
         self.refresh_game_state()
 
     # -- game folder -------------------------------------------------------------
@@ -1237,6 +1244,12 @@ class MainWindow(QMainWindow):
             self.play.setText("Set game folder")
             self._launch_action = lambda: self.open_settings("Game")
             self.play.setEnabled(True)
+        elif self.server_online is False:
+            # The game would only end at a connection error; the status check runs every 10 s
+            # and turns the button back on once the server answers.
+            self.play.setText("Server offline")
+            self.play.setEnabled(False)
+            self.play_hint.setText(OFFLINE_HINT)
         else:
             self.play.setText("Launch")
             ok = bool(self.patch_info) and bool(runner.umu_run())
@@ -1245,7 +1258,7 @@ class MainWindow(QMainWindow):
                 self.play_hint.setText("umu-run not found — install umu-launcher")
             elif not self.patch_info:
                 self.play_hint.setText("Waiting for the client patch…")
-            elif self.play_hint.text() in ("Waiting for the client patch…",
+            elif self.play_hint.text() in ("Waiting for the client patch…", OFFLINE_HINT,
                                            "umu-run not found — install umu-launcher"):
                 self.play_hint.setText("")
 
@@ -1261,7 +1274,7 @@ class MainWindow(QMainWindow):
     def start_game(self):
         srv, gd = self.current_server(), self.cfg.game_dir
         exe = patch.find_game_exe(gd)
-        if not (srv and gd and exe and self.patch_info):
+        if not (srv and gd and exe and self.patch_info) or self.server_online is False:
             return
         self.play.setEnabled(False)
         self.play.setText("Starting…")
