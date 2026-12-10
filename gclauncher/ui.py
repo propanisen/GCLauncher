@@ -31,7 +31,7 @@ from shiboken6 import isValid
 
 from . import (APP_NAME, PATCH_REPO, __version__, android_mirror, backup, browser_proxy, exe_icon, java_runtime,
                local_server, mongodb, news, paths, patch, runner, server, updater, wallpapers)
-from .config import Config, Server
+from .config import Config, Server, split_address
 from . import i18n
 from .i18n import N_, tr
 
@@ -542,6 +542,48 @@ class ProgressRow(QFrame):
 # Small dialogs
 # ---------------------------------------------------------------------------
 
+HTTPS_PATCH = (0, 3, 0)  # first client patch that understands https:// addresses
+
+
+def link_address_fields(host: QLineEdit, port: QSpinBox, https: QCheckBox) -> None:
+    """A pasted URL or host:port fills the port and HTTPS fields; the address keeps the host."""
+    https.setToolTip(tr("Only for servers with a certificate the game trusts, for example behind "
+                        "a reverse proxy with Let's Encrypt."))
+
+    def split():
+        h, p, sec = split_address(host.text())
+        if h != host.text():
+            host.setText(h)
+        if sec is not None:
+            https.setChecked(sec)
+        if p is not None:
+            port.setValue(p)
+
+    def toggled(on: bool):
+        if on and port.value() == 8088:
+            port.setValue(443)
+        elif not on and port.value() == 443:
+            port.setValue(8088)
+
+    host.editingFinished.connect(split)
+    https.toggled.connect(toggled)
+
+
+def address_value(host: QLineEdit, port: QSpinBox, https: QCheckBox) -> tuple[str, int, bool]:
+    h, p, sec = split_address(host.text())
+    return h, p if p is not None else port.value(), https.isChecked() if sec is None else sec
+
+
+def patch_supports_https(info: patch.PatchInfo | None) -> bool:
+    """Release patches before v0.3.0 only know http; a custom file is taken as it is."""
+    if not info or not info.tag:
+        return True
+    try:
+        return tuple(int(x) for x in info.tag.lstrip("v").split(".")[:3]) >= HTTPS_PATCH
+    except ValueError:
+        return True
+
+
 class ServerDialog(QDialog):
     def __init__(self, parent, srv: Server | None = None):
         super().__init__(parent)
@@ -551,21 +593,26 @@ class ServerDialog(QDialog):
         self.name = QLineEdit(srv.name if srv else "")
         self.name.setPlaceholderText(tr("e.g. Home"))
         self.host = QLineEdit(srv.host if srv else "")
-        self.host.setPlaceholderText("e.g. 192.168.178.30")
+        self.host.setPlaceholderText(tr("e.g. 192.168.1.30 or https://gc.example.org"))
         self.port = QSpinBox()
         self.port.setRange(1, 65535)
         self.port.setValue(srv.port if srv else 8088)
+        self.https = QCheckBox(tr("Use HTTPS"))
+        self.https.setChecked(bool(srv and srv.secure))
+        link_address_fields(self.host, self.port, self.https)
         self._local = srv.local if srv else ""
         if srv and srv.local_key:  # a server on this PC: the launcher owns its address
             self.host.setEnabled(False)
             self.port.setEnabled(False)
+            self.https.setEnabled(False)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(22, 20, 22, 18)
         form = QFormLayout()
         form.setVerticalSpacing(10)
         form.addRow(tr("Name"), self.name)
-        form.addRow(tr("Host / IP"), self.host)
+        form.addRow(tr("Address"), self.host)
         form.addRow(tr("Dispatch port"), self.port)
+        form.addRow("", self.https)
         lay.addLayout(form)
         lay.addSpacing(10)
         lay.addLayout(button_row(self, self._ok, self.reject, ok_text=tr("Save")))
@@ -577,7 +624,8 @@ class ServerDialog(QDialog):
         self.accept()
 
     def value(self) -> Server:
-        return Server(self.name.text().strip(), self.host.text().strip(), self.port.value(), self._local)
+        host, port, secure = address_value(self.host, self.port, self.https)
+        return Server(self.name.text().strip(), host, port, self._local, secure and not self._local)
 
 
 class ConfigEditor(QDialog):
@@ -923,9 +971,10 @@ class SettingsDialog(QDialog):
         java_row.addWidget(self.dl_java)
         v.addLayout(java_row)
 
-        self.local_autostart = QCheckBox(tr("Start the local server when the launcher opens (and stop "
-                                         "it when the launcher closes)"))
+        self.local_autostart = QCheckBox(tr("Start the selected server on this PC when the launcher opens"))
         v.addWidget(self.local_autostart)
+        v.addWidget(QLabel(tr("Only if a server on this PC is selected; only one of them runs at a time. "
+                              "It stops when the launcher closes."), objectName="muted", wordWrap=True))
 
         self._section(v, tr("Android data (optional)"))
         self.android_mirror = QLineEdit()
@@ -1695,8 +1744,11 @@ class MainWindow(QMainWindow):
         self.status_timer.start()
         self.refresh_local_state()
         self.refresh_profile_state()
-        if cfg.get("local_server_autostart") == "1":
-            QTimer.singleShot(0, lambda: self.start_local_server(quiet=True))
+        # Only the selected server, and only if it is one on this PC: servers elsewhere are just
+        # asked for their state, and only one server on this PC runs at a time.
+        first = self.current_server()
+        if cfg.get("local_server_autostart") == "1" and first and first.local_key:
+            QTimer.singleShot(0, lambda k=first.local_key: self.start_local_server(k, quiet=True))
         QTimer.singleShot(400, self._first_run)
         self.proc_timer = QTimer(self, interval=1_000, timeout=self.poll_game)
 
@@ -2724,6 +2776,11 @@ class MainWindow(QMainWindow):
         srv, gd = self.current_server(), self.cfg.game_dir
         exe = patch.find_game_exe(gd)
         if not (srv and gd and exe and self.patch_info) or self.server_online is False:
+            return
+        if srv.secure and not patch_supports_https(self.patch_info):
+            QMessageBox.information(self, APP_NAME, tr(
+                "{name} uses HTTPS, which needs client patch v0.3.0 or newer. Update it with "
+                "☰ → Update patch now.").format(name=srv.name))
             return
         self.play.setEnabled(False)
         self.play.setText(tr("Starting…"))

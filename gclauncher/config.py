@@ -56,6 +56,7 @@ PROFILE_KEYS = ("game_dir", "active_server", "proton", "prefix", "patch_source",
 
 
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
+HTTPS_PORT = 443
 
 
 @dataclass
@@ -66,6 +67,7 @@ class Server:
     # A server on this PC that the launcher runs: "main" for the one in local_server_dir, else
     # the folder name of a further one (see local_server.create_instance). Empty for others.
     local: str = ""
+    secure: bool = False  # the server speaks HTTPS (entered as https://...)
 
     @property
     def local_key(self) -> str:
@@ -76,11 +78,38 @@ class Server:
 
     @property
     def address(self) -> str:
+        """The address as the client patch reads it (and as it is shown)."""
+        if self.secure:
+            return f"https://{self.host}" + ("" if self.port == HTTPS_PORT else f":{self.port}")
         return f"{self.host}:{self.port}"
 
     @property
     def base_url(self) -> str:
+        if self.secure:
+            return self.address
         return f"http://{self.host}:{self.port}"
+
+
+def split_address(text: str) -> tuple[str, int | None, bool | None]:
+    """Host, port and HTTPS from what someone typed: an IP, a host name, host:port or a URL.
+
+    Port and HTTPS are None when the text does not say.
+    """
+    s = text.strip()
+    secure = None
+    for scheme, value in (("https://", True), ("http://", False)):
+        if s.lower().startswith(scheme):
+            s, secure = s[len(scheme):], value
+            break
+    s = s.split("/", 1)[0].split("?", 1)[0].split("#", 1)[0]
+    host, port = s, None
+    if s.count(":") == 1:  # host:port (an IPv6 address has more colons)
+        h, p = s.split(":")
+        if p.isdigit() and 0 < int(p) < 65536:
+            host, port = h, int(p)
+    if port is None and secure is not None:
+        port = HTTPS_PORT if secure else None
+    return host.strip(), port, secure
 
 
 class Config:
@@ -122,7 +151,7 @@ class Config:
                 except ValueError:
                     port = 8088
                 out.append(Server(sec[len(SERVER_PREFIX):], s.get("host", "127.0.0.1"), port,
-                                  s.get("local", "")))
+                                  s.get("local", ""), s.get("https", "0") == "1"))
         return out
 
     def server(self, name: str) -> Server | None:
@@ -143,6 +172,10 @@ class Config:
             self._cp[sec]["local"] = server.local
         else:
             self._cp.remove_option(sec, "local")
+        if server.secure:
+            self._cp[sec]["https"] = "1"
+        else:
+            self._cp.remove_option(sec, "https")
 
     def remove_server(self, name: str) -> None:
         self._cp.remove_section(SERVER_PREFIX + name)

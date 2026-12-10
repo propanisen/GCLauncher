@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
 from . import APP_NAME, android_mirror, exe_icon, java_runtime, local_server, mongodb, paths, patch, server
 from .config import Config, Server
 from .i18n import N_, tr
-from .ui import (ANDROID_MIRROR_GUIDE, INK, android_mirror_text, ask, ProgressRow, accent_colors, game_state_text, run_bg,
+from .ui import (address_value, link_address_fields, ANDROID_MIRROR_GUIDE, INK, android_mirror_text, ask, ProgressRow, accent_colors, game_state_text, run_bg,
                  svg_icon)
 
 LOCAL_NAME = N_("This PC")
@@ -551,15 +551,18 @@ class SetupWizard(QDialog):
         grid = QVBoxLayout()
         self.srv_name = QLineEdit(tr("My server"))
         self.srv_host = QLineEdit()
-        self.srv_host.setPlaceholderText(tr("IP or host name, e.g. 192.168.1.30"))
+        self.srv_host.setPlaceholderText(tr("e.g. 192.168.1.30 or https://gc.example.org"))
         self.srv_host.textChanged.connect(lambda _t: self._update_next())
         self.srv_port = QSpinBox()
         self.srv_port.setRange(1, 65535)
         self.srv_port.setValue(8088)
+        self.srv_https = QCheckBox(tr("Use HTTPS"))
+        link_address_fields(self.srv_host, self.srv_port, self.srv_https)
         for label, widget in ((tr("Name"), self.srv_name), (tr("Address"), self.srv_host),
                               (tr("Port"), self.srv_port)):
             grid.addWidget(QLabel(label, objectName="section"))
             grid.addWidget(widget)
+        grid.addWidget(self.srv_https)
         v.addLayout(grid)
         test = QPushButton(tr("Test connection"))
         test.clicked.connect(self._test_remote)
@@ -577,7 +580,6 @@ class SetupWizard(QDialog):
         self.downloads.changed.connect(self._update_next)
         v.addWidget(self.downloads)
         self.local_autostart = QCheckBox(tr("Start the local server together with the launcher"))
-        self.local_autostart.setChecked(True)
         v.addWidget(self.local_autostart)
         v.addStretch()
         return w
@@ -706,8 +708,8 @@ class SetupWizard(QDialog):
 
     # -- server ----------------------------------------------------------------------------
     def _remote(self) -> Server:
-        return Server(self.srv_name.text().strip() or tr("My server"), self.srv_host.text().strip(),
-                      self.srv_port.value())
+        host, port, secure = address_value(self.srv_host, self.srv_port, self.srv_https)
+        return Server(self.srv_name.text().strip() or tr("My server"), host, port, "", secure)
 
     def _test_remote(self):
         if not self.srv_host.text().strip():

@@ -106,7 +106,7 @@ still missing.
 1. **Game folder** — it searches your home folder, mounted drives and Wine prefixes for
    `GenshinImpact.exe` (network shares are skipped) and lists what it found with the game
    version; versions other than 7.2.0 are marked. Pick one or choose the folder yourself.
-2. **Server** — either *I have a server*: enter its address and port (Grasscutter's default is
+2. **Server** — either *I have a server*: enter its address (IP, host name or `https://` URL) and port (Grasscutter's default is
    `8088`) and test the connection; or *Set up a server on this PC*: **Download everything**
    fetches the server, the resource pack, MongoDB and, if needed, Java, each with a progress bar
    (see [Local server](#local-server)).
@@ -127,6 +127,10 @@ changed one by one under ⚙.
 - **Left** — your saved servers as tiles (with your game's icon and a green or red dot), **＋**
   to add a server by its address or make a **new server on this PC**, the number of saved
   servers, ⚙ settings and the launcher version. Right-click a tile to edit or remove it.
+  Add as many servers as you like. The address can be an IP, a host name, `host:port` or a URL;
+  `https://…` ticks *Use HTTPS* (port 443 unless the URL names one). HTTPS needs client patch
+  v0.3.0 or newer and a certificate the game trusts, for example from Let's Encrypt behind a
+  reverse proxy.
 - **Headline** — the game version, the newest server release, how far the main story is tested
   in the game when the server's [story page](https://github.com/propanisen/Grasscutter/blob/main/docs/story.md)
   names it (otherwise the server's name),
@@ -192,8 +196,9 @@ card (or **☰ → Start local server**): it starts MongoDB, then the server. Wh
 time so far, and the big button says *Server is starting…*. The launcher asks the server every
 second during this time, so **Start Game** turns on as soon as it answers. **Stop** in the same
 line stops it again; if it ends with an error, the line turns red with a link to its log. Closing the
-launcher stops the server cleanly (it saves), then MongoDB. *Start the local server when the
-launcher opens* does it automatically. **☰ → Open local server log** shows the server's
+launcher stops the server cleanly (it saves), then MongoDB. *Start the selected server on this
+PC when the launcher opens* does it automatically, only when the selected server is one on this PC
+(never for a server elsewhere, and only that one). **☰ → Open local server log** shows the server's
 `logs/latest.log`.
 
 ### Several servers on this PC
