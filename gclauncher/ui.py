@@ -971,11 +971,6 @@ class SettingsDialog(QDialog):
         java_row.addWidget(self.dl_java)
         v.addLayout(java_row)
 
-        self.local_autostart = QCheckBox(tr("Start the selected server on this PC when the launcher opens"))
-        v.addWidget(self.local_autostart)
-        v.addWidget(QLabel(tr("Only if a server on this PC is selected; only one of them runs at a time. "
-                              "It stops when the launcher closes."), objectName="muted", wordWrap=True))
-
         self._section(v, tr("Android data (optional)"))
         self.android_mirror = QLineEdit()
         self.android_mirror.setPlaceholderText(tr("Folder with the Android 7.2 game data; empty = phones "
@@ -1128,7 +1123,6 @@ class SettingsDialog(QDialog):
         self._set_accent(c.get("accent"))
         self.local_dir.setText(c.get("local_server_dir"))
         self.java.setText(c.get("java"))
-        self.local_autostart.setChecked(c.get("local_server_autostart") == "1")
         self._reload_profiles()
         self.game_dir.setText(c.get("game_dir"))
         self.prefix.setText(str(c.prefix))
@@ -1152,7 +1146,6 @@ class SettingsDialog(QDialog):
         c.set("accent", "" if accent == DEFAULT_ACCENT else (accent if accent != "custom" else c.get("accent")))
         c.set("local_server_dir", self.local_dir.text().strip())
         c.set("java", self.java.text().strip() or "java")
-        c.set("local_server_autostart", "1" if self.local_autostart.isChecked() else "0")
         proton = self.proton.currentText().strip()
         c.set("proton", "" if proton == tr(AUTO_PROTON) else proton)  # empty = automatic
         c.set("prefix", self.prefix.text().strip())
@@ -1744,11 +1737,6 @@ class MainWindow(QMainWindow):
         self.status_timer.start()
         self.refresh_local_state()
         self.refresh_profile_state()
-        # Only the selected server, and only if it is one on this PC: servers elsewhere are just
-        # asked for their state, and only one server on this PC runs at a time.
-        first = self.current_server()
-        if cfg.get("local_server_autostart") == "1" and first and first.local_key:
-            QTimer.singleShot(0, lambda k=first.local_key: self.start_local_server(k, quiet=True))
         QTimer.singleShot(400, self._first_run)
         self.proc_timer = QTimer(self, interval=1_000, timeout=self.poll_game)
 
@@ -2448,9 +2436,6 @@ class MainWindow(QMainWindow):
             return
         self.cfg = Config()
         self._reload_all()
-        if dlg.wants_local_server() and self.cfg.get("local_server_autostart") == "1" \
-                and not self.local.running():
-            self.start_local_server()
 
     # -- account page, profiles, local server --------------------------------------------
     def open_account_page(self):

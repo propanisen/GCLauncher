@@ -196,9 +196,8 @@ card (or **☰ → Start local server**): it starts MongoDB, then the server. Wh
 time so far, and the big button says *Server is starting…*. The launcher asks the server every
 second during this time, so **Start Game** turns on as soon as it answers. **Stop** in the same
 line stops it again; if it ends with an error, the line turns red with a link to its log. Closing the
-launcher stops the server cleanly (it saves), then MongoDB. *Start the selected server on this
-PC when the launcher opens* does it automatically, only when the selected server is one on this PC
-(never for a server elsewhere, and only that one). **☰ → Open local server log** shows the server's
+launcher stops the server cleanly (it saves), then MongoDB. The launcher never starts a server on
+its own; you always start it yourself. **☰ → Open local server log** shows the server's
 `logs/latest.log`.
 
 ### Several servers on this PC

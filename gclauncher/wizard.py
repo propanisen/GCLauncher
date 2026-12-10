@@ -579,8 +579,6 @@ class SetupWizard(QDialog):
         self.downloads = LocalDownloads(self.cfg, w)
         self.downloads.changed.connect(self._update_next)
         v.addWidget(self.downloads)
-        self.local_autostart = QCheckBox(tr("Start the local server together with the launcher"))
-        v.addWidget(self.local_autostart)
         v.addStretch()
         return w
 
@@ -785,8 +783,7 @@ class SetupWizard(QDialog):
         lines = [tr('Game: {game_dir}').format(game_dir=self._game_dir())]
         if self.use_local.isChecked():
             lines.append(tr('Server: {LOCAL_NAME} (127.0.0.1:{DISPATCH_PORT}), ').format(LOCAL_NAME=tr(LOCAL_NAME), DISPATCH_PORT=local_server.DISPATCH_PORT)
-                         + (tr("starts with the launcher") if self.local_autostart.isChecked()
-                            else tr("start it with ☰ → Start local server")))
+                         + tr("start it with ☰ → Start local server"))
             lines.append(tr("Android data: ") + (str(self._android_dir()) if self.android_folder.isChecked()
                                              else tr("not shared")))
         else:
@@ -802,7 +799,6 @@ class SetupWizard(QDialog):
         if self.use_local.isChecked():
             existing = next((s for s in c.servers() if s.local_key == "main"), None)
             srv = existing or Server(tr(LOCAL_NAME), "127.0.0.1", local_server.DISPATCH_PORT)
-            c.set("local_server_autostart", "1" if self.local_autostart.isChecked() else "0")
             c.set("android_mirror", str(self._android_dir() or "") if self.android_folder.isChecked() else "")
         else:
             srv = self._remote()
@@ -814,9 +810,6 @@ class SetupWizard(QDialog):
         c.set("setup_done", "1")
         c.save()
         self.accept()
-
-    def wants_local_server(self) -> bool:
-        return self.use_local.isChecked()
 
     def reject(self):
         if self._busy:
