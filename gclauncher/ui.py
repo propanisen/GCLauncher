@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
 from shiboken6 import isValid
 
 from . import (APP_NAME, PATCH_REPO, __version__, browser_proxy, local_server, news, paths, patch,
-               runner, server, updater)
+               mongodb, runner, server, updater)
 from .config import Config, Server
 
 REPO_URL = f"https://github.com/{updater.LAUNCHER_REPO}"
@@ -562,8 +562,8 @@ class SettingsDialog(QDialog):
     def _page_local(self) -> QWidget:
         w, v = self._page("Local server")
         note = QLabel("Run a Grasscutter server on this PC, for playing without a server of your own. "
-                      "It needs Java 21 and MongoDB; the check below says what is missing.",
-                      objectName="muted")
+                      "Download the three parts below; only Java 21 has to be installed yourself. "
+                      "The check below says what is still missing.", objectName="muted")
         note.setWordWrap(True)
         v.addWidget(note)
 
@@ -581,6 +581,11 @@ class SettingsDialog(QDialog):
         self.dl_res.setToolTip("The resource pack (about 500 MB to download, 3 GB on disk; needs git).")
         self.dl_res.clicked.connect(self._download_resources)
         row.addWidget(self.dl_res)
+        self.dl_mongo = QPushButton("Download MongoDB")
+        self.dl_mongo.setToolTip("MongoDB 8.0 from mongodb.com (about 100 MB), checksum-verified. It "
+                                 "runs only while the local server runs, on this PC only.")
+        self.dl_mongo.clicked.connect(self._download_mongo)
+        row.addWidget(self.dl_mongo)
         open_dir = QPushButton("Open folder")
         open_dir.clicked.connect(lambda: self.local_dir.text().strip() and open_path(self.local_dir.text().strip()))
         row.addWidget(open_dir)
@@ -841,6 +846,8 @@ class SettingsDialog(QDialog):
         def show(found):
             jar, issues = found
             head = f"Server: {jar.name}" if jar else "Server: not downloaded yet"
+            mongo = mongodb.installed_version()
+            head += f" · MongoDB: {mongo}" if mongo else ""
             if issues:
                 body = "<br>".join("✘ " + i for i in issues)
                 body += (f'<br>Help: <a href="{local_server.SETUP_GUIDE}">server setup guide</a>')
@@ -851,20 +858,25 @@ class SettingsDialog(QDialog):
                owner=self)
 
     def _run_download(self, work, done_text: str):
-        self.dl_server.setEnabled(False)
-        self.dl_res.setEnabled(False)
+        buttons = (self.dl_server, self.dl_res, self.dl_mongo)
+        for b in buttons:
+            b.setEnabled(False)
 
         def finish(result):
-            self.dl_server.setEnabled(True)
-            self.dl_res.setEnabled(True)
+            for b in buttons:
+                b.setEnabled(True)
             QMessageBox.information(self, APP_NAME, done_text.format(result=result))
             self._check_local()
 
         def fail(msg):
-            self.dl_server.setEnabled(True)
-            self.dl_res.setEnabled(True)
+            for b in buttons:
+                b.setEnabled(True)
             self.local_state.setText(f"✘ {msg}")
         run_bg(work, finish, fail, owner=self)
+
+    def _download_mongo(self):
+        self._run_download(lambda: mongodb.download(self.progress.emit),
+                           "MongoDB {result} is ready.")
 
     def _download_server(self):
         folder = self._local_folder()
@@ -1531,6 +1543,8 @@ class MainWindow(QMainWindow):
         if running:
             self.local_label.setText('<span style="color:#5fd38d">●</span> local server running')
         elif self.local.crashed():
+            if self.local.mongo.running():  # the server is gone; its database can go too
+                run_bg(self.local.mongo.stop)
             self.local_label.setText('<span style="color:#ef6b6b">●</span> local server stopped with '
                                      "an error (☰ → Open local server log)")
         else:

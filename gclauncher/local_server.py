@@ -1,9 +1,9 @@
 """Run a Grasscutter server on this PC, next to the game.
 
 For players without a server of their own: the launcher downloads the latest server release of
-propanisen/Grasscutter (checksum-verified) and the resource pack, starts the jar with Java and
-stops it again. The server still needs Java 21 and a MongoDB on localhost:27017; the launcher
-only checks for them and says what is missing.
+propanisen/Grasscutter (checksum-verified), the resource pack and MongoDB (see mongodb.py),
+starts MongoDB and the jar, and stops both again. Only Java 21 has to be installed by the user.
+Works on Linux and Windows.
 """
 
 from __future__ import annotations
@@ -18,15 +18,16 @@ import time
 import zipfile
 from pathlib import Path
 
-from . import paths, updater
+from . import mongodb, paths, updater
 
 SERVER_REPO = "propanisen/Grasscutter"
 RESOURCE_REPO = "https://github.com/propanisen/Grasscutter-Resource.git"
+RESOURCE_ZIP = "https://github.com/propanisen/Grasscutter-Resource/archive/refs/heads/main.zip"
+_ZIP_MARK = ".gclauncher-zip"  # resources/ came from the zip, so the launcher may replace it
 SETUP_GUIDE = f"https://github.com/{SERVER_REPO}/blob/main/docs/setup.md"
 DEFAULT_DIR = paths.DATA_DIR / "server"
 LOG = paths.STATE_DIR / "local-server.log"  # console output; the server's own log is logs/latest.log
 JAVA_OPTS = ["-Xms2g", "-Xmx6g"]  # the same as the release's start.sh
-MONGO = ("127.0.0.1", 27017)
 DISPATCH_PORT = 8088
 
 
@@ -46,7 +47,8 @@ def find_jar(folder: Path | None) -> Path | None:
 def java_major(java: str) -> int | None:
     """The Java major version, or None if `java` does not run."""
     try:
-        out = subprocess.run([java, "-version"], capture_output=True, text=True, timeout=15)
+        out = subprocess.run([java, "-version"], capture_output=True, text=True, timeout=15,
+                             **mongodb._quiet())
     except (OSError, subprocess.SubprocessError):
         return None
     m = re.search(r'version "(\d+)(?:\.(\d+))?', out.stderr + out.stdout)
@@ -87,8 +89,8 @@ def problems(folder: Path | None, java: str) -> list[str]:
         out.append(f"Java not found (“{java}”): install Java 21")
     elif major < 21:
         out.append(f"Java {major} found, the server needs Java 21 or newer")
-    if not port_open(*MONGO):
-        out.append("MongoDB does not answer on localhost:27017: install and start it")
+    if not mongodb.answers() and not mongodb.mongod_path():
+        out.append("no MongoDB yet: press “Download MongoDB”")
     return out
 
 
@@ -132,46 +134,71 @@ def download_server(folder: Path, progress=None) -> str:
         raise LocalServerError(f"checksum mismatch for {zip_name}")
 
     say("Unpacking the server…")
+    _unzip_stripped(tmp, folder)  # the zip's top folder is grasscutter-7.2.0-N/
+    for script in folder.glob("*.sh"):
+        script.chmod(0o755)
+    tmp.unlink(missing_ok=True)
+    return rel.get("tag_name", "")
+
+
+def download_resources(folder: Path, progress=None) -> None:
+    """Get the resource pack into folder/resources: with git when installed (updates are small),
+    else as a zip from GitHub (Windows usually has no git)."""
+    say = progress or (lambda _m: None)
+    res = folder / "resources"
+    git = shutil.which("git")
+    if (res / ".git").is_dir() and git:
+        say("Updating the resource pack…")
+        _run_git([git, "-C", str(res), "pull", "--ff-only"])
+        return
+    if res.exists() and any(res.iterdir()) and not (res / _ZIP_MARK).exists():
+        raise LocalServerError(f"{res} already has files the launcher did not put there; "
+                               "leaving it alone")
     folder.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(tmp) as z:
+    if git:
+        say("Downloading the resource pack (about 500 MB, 3 GB on disk)…")
+        shutil.rmtree(res, ignore_errors=True)
+        _run_git([git, "clone", "--depth", "1", RESOURCE_REPO, str(res)])
+        return
+    say("Downloading the resource pack (about 500 MB, 3 GB on disk)…")
+    paths.CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = paths.CACHE_DIR / "Grasscutter-Resource.zip"
+    with updater.urllib.request.urlopen(
+            updater.urllib.request.Request(RESOURCE_ZIP, headers=updater.UA), timeout=60) as r, \
+            tmp.open("wb") as f:
+        shutil.copyfileobj(r, f, 1 << 20)
+    say("Unpacking the resource pack…")
+    staging = folder / "resources.new"
+    shutil.rmtree(staging, ignore_errors=True)
+    _unzip_stripped(tmp, staging)
+    (staging / _ZIP_MARK).touch()
+    tmp.unlink(missing_ok=True)
+    shutil.rmtree(res, ignore_errors=True)
+    staging.rename(res)
+
+
+def _run_git(cmd: list[str]) -> None:
+    out = subprocess.run(cmd, capture_output=True, text=True, **mongodb._quiet())
+    if out.returncode != 0:
+        text = (out.stderr or out.stdout).strip()
+        raise LocalServerError(text.splitlines()[-1] if text else "git failed")
+
+
+def _unzip_stripped(archive: Path, dest: Path) -> None:
+    """Unpack a zip without its single top folder."""
+    dest.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(archive) as z:
         for info in z.infolist():
-            # Strip the zip's top folder (grasscutter-7.2.0-N/).
             rel_path = Path(*Path(info.filename).parts[1:])
-            if not rel_path.parts or ".." in rel_path.parts:
+            if not rel_path.parts or ".." in rel_path.parts or rel_path.is_absolute():
                 continue
-            target = folder / rel_path
+            target = dest / rel_path
             if info.is_dir():
                 target.mkdir(parents=True, exist_ok=True)
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)
             with z.open(info) as src, target.open("wb") as dst:
                 shutil.copyfileobj(src, dst)
-            if rel_path.suffix == ".sh":
-                target.chmod(0o755)
-    tmp.unlink(missing_ok=True)
-    return rel.get("tag_name", "")
-
-
-def download_resources(folder: Path, progress=None) -> None:
-    """Clone the resource pack into folder/resources, or update an existing clone."""
-    say = progress or (lambda _m: None)
-    git = shutil.which("git")
-    if not git:
-        raise LocalServerError("git is not installed; it is needed to download the resource pack")
-    res = folder / "resources"
-    if (res / ".git").is_dir():
-        say("Updating the resource pack…")
-        cmd = [git, "-C", str(res), "pull", "--ff-only"]
-    elif res.exists() and any(res.iterdir()):
-        raise LocalServerError(f"{res} already exists and is not a git clone; leaving it alone")
-    else:
-        say("Downloading the resource pack (about 500 MB, 3 GB on disk)…")
-        folder.mkdir(parents=True, exist_ok=True)
-        cmd = [git, "clone", "--depth", "1", RESOURCE_REPO, str(res)]
-    out = subprocess.run(cmd, capture_output=True, text=True)
-    if out.returncode != 0:
-        raise LocalServerError((out.stderr or out.stdout).strip().splitlines()[-1]
-                               if (out.stderr or out.stdout).strip() else "git failed")
 
 
 # -- the running server ----------------------------------------------------------------------
@@ -181,6 +208,7 @@ class LocalServer:
 
     def __init__(self):
         self.proc: subprocess.Popen | None = None
+        self.mongo = mongodb.Mongo()
 
     def running(self) -> bool:
         return self.proc is not None and self.proc.poll() is None
@@ -197,6 +225,10 @@ class LocalServer:
             raise LocalServerError("no server jar in " + str(folder))
         if port_open("127.0.0.1", DISPATCH_PORT):
             raise LocalServerError(f"port {DISPATCH_PORT} is already in use; is a server running?")
+        try:
+            self.mongo.start()  # no-op when another MongoDB already answers
+        except mongodb.MongoError as e:
+            raise LocalServerError(str(e)) from e
         LOG.parent.mkdir(parents=True, exist_ok=True)
         log = LOG.open("ab")
         log.write(f"\n=== {time.strftime('%Y-%m-%d %H:%M:%S')} starting {jar.name} ===\n".encode())
@@ -205,7 +237,10 @@ class LocalServer:
             self.proc = subprocess.Popen(
                 [java, *JAVA_OPTS, "-jar", jar.name], cwd=folder,
                 stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT,
-                start_new_session=True)
+                **mongodb._own_group())
+        except OSError as e:
+            self.mongo.stop()
+            raise LocalServerError(f"could not start Java: {e}") from e
         finally:
             log.close()
 
@@ -213,6 +248,7 @@ class LocalServer:
         """Ask the server to save and stop (console command "stop"), then make sure it ends."""
         proc, self.proc = self.proc, None
         if not proc or proc.poll() is not None:
+            self.mongo.stop()
             return
         try:
             proc.stdin.write(b"stop\n")
@@ -227,3 +263,4 @@ class LocalServer:
                 proc.wait(10)
             except subprocess.TimeoutExpired:
                 proc.kill()
+        self.mongo.stop()  # after the server, so it can save first

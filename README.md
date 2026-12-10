@@ -127,14 +127,20 @@ For playing without a separate server machine, *Settings → Local server* sets 
    [Grasscutter 7.2.0](https://github.com/propanisen/Grasscutter) release, checks its SHA-256 and
    unpacks it to `~/.local/share/gclauncher/server`. Doing it again updates the server and keeps
    your `config.json` and `resources/`.
-2. **Download resources** clones the resource pack into `resources/` (about 500 MB to download, 3 GB on disk; needs `git`).
-3. Install **Java 21** and **MongoDB** yourself. The *Check* section says what is still missing;
-   the server's [setup guide](https://github.com/propanisen/Grasscutter/blob/main/docs/setup.md)
-   explains both.
+2. **Download resources** puts the resource pack into `resources/` (about 500 MB to download,
+   3 GB on disk). With `git` installed it clones it, so later updates are small; without git it
+   downloads the zip.
+3. **Download MongoDB** fetches MongoDB Community Server 8.0 for your system straight from
+   mongodb.com (checksum-verified, about 100 MB) into `~/.local/share/gclauncher/mongodb`.
+   Nothing is installed system-wide and no admin rights are needed. It only runs while the local
+   server runs and only listens on this PC; the database lives in
+   `~/.local/share/gclauncher/mongodb-data` and survives updates. If a MongoDB already runs on
+   port 27017, the launcher uses that one and needs no download.
+4. Install **Java 21** (or newer) yourself. The *Check* section says what is still missing.
 
-Then **☰ → Start local server**. The launcher adds a server entry *This PC* (`127.0.0.1:8088`),
+Then **☰ → Start local server**: it starts MongoDB, then the server. The launcher adds a server entry *This PC* (`127.0.0.1:8088`),
 selects it, and Launch turns on once the server answers (the first start takes a minute). Closing
-the launcher stops the server cleanly. *Start the local server when the launcher opens* does it
+the launcher stops the server cleanly (it saves), then MongoDB. *Start the local server when the launcher opens* does it
 automatically. **☰ → Open local server log** shows the server's `logs/latest.log`.
 
 ## How it works
