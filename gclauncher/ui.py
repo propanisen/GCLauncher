@@ -1896,7 +1896,9 @@ class MainWindow(QMainWindow):
         self.local_label = row(4, tr("This PC"))
         # The state and its start / stop button share the value column, so other rows keep their width.
         g.removeWidget(self.local_label)
-        local_box = QHBoxLayout()
+        # In a widget of its own: a hidden widget leaves the grid alone, an empty layout does not.
+        self.local_row = QWidget()
+        local_box = QHBoxLayout(self.local_row)
         local_box.setContentsMargins(0, 0, 0, 0)
         local_box.setSpacing(8)
         local_box.addWidget(self.local_label, 1)
@@ -1907,7 +1909,7 @@ class MainWindow(QMainWindow):
         self.local_btn.setCursor(Qt.PointingHandCursor)
         self.local_btn.clicked.connect(self.toggle_local_server)
         local_box.addWidget(self.local_btn, 0, Qt.AlignVCenter)
-        g.addLayout(local_box, 4, 1)
+        g.addWidget(self.local_row, 4, 1)
         self._local_since: float | None = None  # set while the local server starts up
         self._local_stopping = False
         self.local_watch = QTimer(self, interval=1_000, timeout=self._watch_local)
@@ -2484,7 +2486,7 @@ class MainWindow(QMainWindow):
         # Only for a server on this PC; with a server elsewhere selected the line shows up only
         # while one here still runs, so it can be stopped.
         show = running or bool(cur and cur.local_key)
-        for w in (self.local_label, self._row_keys[self.local_label], self.local_btn):
+        for w in (self.local_row, self._row_keys[self.local_label]):
             w.setVisible(show)
         key = self.local.key if running else self._local_key()
         name = html.escape(self._local_name(key))
