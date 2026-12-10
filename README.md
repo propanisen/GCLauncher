@@ -155,6 +155,18 @@ selects it, and Launch turns on once the server answers (the first start takes a
 the launcher stops the server cleanly (it saves), then MongoDB. *Start the local server when the launcher opens* does it
 automatically. **☰ → Open local server log** shows the server's `logs/latest.log`.
 
+### The first start is slower
+
+The very first time, things take longer than later on. That is normal, not a bug:
+
+- The server takes about 10 seconds to start, and the first time also writes its default
+  `config.json`.
+- The first time a player enters the world, the server loads the world's scripts (about half a
+  minute) and saves a map of the world to `cache/`. Later logins reuse it.
+- A new account goes through character creation and the intro first.
+- The game's own loading screen can take about a minute when the game is on a hard disk. Once its
+  files are cached in memory, the next login in the same session takes seconds.
+
 ### Backup and moving to another PC
 
 *Settings → Local server → Back up database…* saves the accounts, characters and the server's
