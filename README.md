@@ -50,6 +50,10 @@ launcher reads your client's version and warns if it does not match the server's
 - **Changing backgrounds** — a new Genshin Impact picture from Konachan on every start (safe
   pictures only unless you allow NSFW), the last 10 kept for offline use; or your own picture.
   An accent colour for the buttons.
+- **15 languages** — the same languages the game offers: English, Simplified and Traditional
+  Chinese, Japanese, Korean, Spanish, French, Russian, Thai, Vietnamese, German, Indonesian,
+  Portuguese, Turkish and Italian. The first start asks which one to use, with your system
+  language preselected; change it later under *Settings → General*.
 - **Self-updating** — the AppImage checks GitHub releases and can replace itself.
 
 ## Requirements
@@ -92,7 +96,8 @@ python3 -m venv .venv
 
 ## First-run setup
 
-On the first start a **setup assistant** walks you through everything. The steps are listed on
+On the very first start the launcher asks for its **language** (your system language is
+preselected). Then a **setup assistant** walks you through everything. The steps are listed on
 its left; **Next** stays off until a step is complete, and the line next to it says what is
 still missing.
 

@@ -46,7 +46,8 @@ DEFAULTS = {
     "java": "java",
     "local_server_autostart": "0",  # start the local server with the launcher
     "android_mirror": "",  # folder with the Android game data the local server shares
-    "setup_done": "0",  # the first-run assistant was finished (or the setup predates it)
+    "setup_done": "0",
+    "language": "auto",  # a code from i18n.LANGUAGES; auto = the system's language  # the first-run assistant was finished (or the setup predates it)
 }
 
 # The settings a profile switches; launcher-wide ones (background, accent, local server) stay.

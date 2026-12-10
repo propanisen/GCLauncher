@@ -29,6 +29,8 @@ from shiboken6 import isValid
 from . import (APP_NAME, PATCH_REPO, __version__, backup, browser_proxy, exe_icon, java_runtime,
                local_server, mongodb, news, paths, patch, runner, server, updater, wallpapers)
 from .config import Config, Server
+from . import i18n
+from .i18n import N_, tr
 
 REPO_URL = f"https://github.com/{updater.LAUNCHER_REPO}"
 ANDROID_MIRROR_GUIDE = (f"https://github.com/{news.SERVER_REPO}/blob/main/tools/android-mirror-7.2.0/"
@@ -44,19 +46,19 @@ FIELD_LINE = "#39407a"
 
 # Accent colours to pick from (Settings -> General); any other #rrggbb works through config.ini.
 ACCENTS = {
-    "Gold": "#ffcb4d", "Sky": "#6cc4ff", "Mint": "#5fd6a4", "Rose": "#ff8fb1",
-    "Lavender": "#b49cff", "Coral": "#ff9a6b",
+    N_("Gold"): "#ffcb4d", N_("Sky"): "#6cc4ff", N_("Mint"): "#5fd6a4", N_("Rose"): "#ff8fb1",
+    N_("Lavender"): "#b49cff", N_("Coral"): "#ff9a6b",
 }
 DEFAULT_ACCENT = ACCENTS["Gold"]
 
 # The projects linked on the right side of the main window: (icon, tooltip, url).
 PROJECT_LINKS = (
-    ("github", "Grasscutter 7.2.0: the server", f"https://github.com/{news.SERVER_REPO}"),
-    ("rocket", "GCLauncher: this launcher", REPO_URL),
-    ("phone", "Grasscutter-Android: the app for phones", f"https://github.com/{news.ANDROID_REPO}"),
-    ("layers", "Grasscutter-Resource: the resource pack", "https://github.com/propanisen/Grasscutter-Resource"),
-    ("patch", "hk4e-patch-universal: the client patch", f"https://github.com/{PATCH_REPO}"),
-    ("alert", "Report a problem", f"https://github.com/{news.SERVER_REPO}/issues"),
+    ("github", N_("Grasscutter 7.2.0: the server"), f"https://github.com/{news.SERVER_REPO}"),
+    ("rocket", N_("GCLauncher: this launcher"), REPO_URL),
+    ("phone", N_("Grasscutter-Android: the app for phones"), f"https://github.com/{news.ANDROID_REPO}"),
+    ("layers", N_("Grasscutter-Resource: the resource pack"), "https://github.com/propanisen/Grasscutter-Resource"),
+    ("patch", N_("hk4e-patch-universal: the client patch"), f"https://github.com/{PATCH_REPO}"),
+    ("alert", N_("Report a problem"), f"https://github.com/{news.SERVER_REPO}/issues"),
 )
 
 
@@ -343,7 +345,7 @@ def load_picture(path: str | Path | None) -> QPixmap | None:
     return None if pix.isNull() else pix
 
 
-OFFLINE_HINT = "The server does not answer. Start Game turns on again once it is back."
+OFFLINE_HINT = N_("The server does not answer. Start Game turns on again once it is back.")
 
 
 # ---------------------------------------------------------------------------
@@ -414,14 +416,13 @@ def game_state_text(game_dir: Path | None, server_version: str = "") -> str:
     exe = patch.find_game_exe(game_dir)
     if exe:
         ver = patch.game_version(game_dir)
-        text = f"✔ {exe.name}" + (f" · version {ver}" if ver else "")
+        text = f"✔ {exe.name}" + (tr(' · version {ver}').format(ver=ver) if ver else "")
         if ver and server_version and server_version != ver:
-            text += (f'  <span style="color:#f5b83d">⚠ server runs {server_version}; '
-                     "versions must match</span>")
+            text += (tr('  <span style="color:#f5b83d">⚠ server runs {server_version}; versions must match</span>').format(server_version=server_version))
         return text
     if game_dir:
-        return '<span style="color:#ef6b6b">✘ no GenshinImpact.exe / YuanShen.exe in this folder</span>'
-    return "No game folder set"
+        return tr('<span style="color:#ef6b6b">✘ no GenshinImpact.exe / YuanShen.exe in this folder</span>')
+    return tr("No game folder set")
 
 
 class ProgressRow(QFrame):
@@ -480,10 +481,10 @@ class ServerDialog(QDialog):
     def __init__(self, parent, srv: Server | None = None):
         super().__init__(parent)
         self.setObjectName("light")
-        self.setWindowTitle("Edit server" if srv else "Add server")
+        self.setWindowTitle(tr("Edit server") if srv else tr("Add server"))
         self.setMinimumWidth(420)
         self.name = QLineEdit(srv.name if srv else "")
-        self.name.setPlaceholderText("e.g. Home")
+        self.name.setPlaceholderText(tr("e.g. Home"))
         self.host = QLineEdit(srv.host if srv else "")
         self.host.setPlaceholderText("e.g. 192.168.178.30")
         self.port = QSpinBox()
@@ -497,16 +498,16 @@ class ServerDialog(QDialog):
         lay.setContentsMargins(22, 20, 22, 18)
         form = QFormLayout()
         form.setVerticalSpacing(10)
-        form.addRow("Name", self.name)
-        form.addRow("Host / IP", self.host)
-        form.addRow("Dispatch port", self.port)
+        form.addRow(tr("Name"), self.name)
+        form.addRow(tr("Host / IP"), self.host)
+        form.addRow(tr("Dispatch port"), self.port)
         lay.addLayout(form)
         lay.addSpacing(10)
-        lay.addLayout(button_row(self, self._ok, self.reject, ok_text="Save"))
+        lay.addLayout(button_row(self, self._ok, self.reject, ok_text=tr("Save")))
 
     def _ok(self):
         if not self.name.text().strip() or not self.host.text().strip():
-            QMessageBox.warning(self, "Server", "Name and host are required.")
+            QMessageBox.warning(self, tr("Server"), tr("Name and host are required."))
             return
         self.accept()
 
@@ -521,7 +522,7 @@ class ConfigEditor(QDialog):
         super().__init__(parent)
         self.setObjectName("light")
         self.path = path
-        self.setWindowTitle("config.ini")
+        self.setWindowTitle(tr("config.ini"))
         self.resize(660, 500)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(18, 16, 18, 16)
@@ -529,7 +530,7 @@ class ConfigEditor(QDialog):
         self.edit = QPlainTextEdit(path.read_text(encoding="utf-8") if path.exists() else "")
         self.edit.setStyleSheet("font-family: monospace;")
         lay.addWidget(self.edit)
-        lay.addLayout(button_row(self, self._save, self.reject, ok_text="Save"))
+        lay.addLayout(button_row(self, self._save, self.reject, ok_text=tr("Save")))
 
     def _save(self):
         text = self.edit.toPlainText()
@@ -537,18 +538,18 @@ class ConfigEditor(QDialog):
         try:
             cp.read_string(text)
         except configparser.Error as e:
-            QMessageBox.warning(self, "config.ini", f"Not valid INI:\n{e}")
+            QMessageBox.warning(self, tr("config.ini"), tr('Not valid INI:\n{e}').format(e=e))
             return
         self.path.write_text(text, encoding="utf-8")
         self.accept()
 
 
-def button_row(parent, on_ok, on_cancel, ok_text="Confirm", cancel_text="Cancel") -> QHBoxLayout:
+def button_row(parent, on_ok, on_cancel, ok_text=N_("Confirm"), cancel_text=N_("Cancel")) -> QHBoxLayout:
     row = QHBoxLayout()
     row.addStretch()
-    cancel = QPushButton(cancel_text, parent)
+    cancel = QPushButton(tr(cancel_text), parent)
     cancel.clicked.connect(on_cancel)
-    ok = QPushButton(ok_text, parent, objectName="primary")
+    ok = QPushButton(tr(ok_text), parent, objectName="primary")
     ok.setDefault(True)
     ok.clicked.connect(on_ok)
     row.addWidget(cancel)
@@ -560,7 +561,7 @@ def button_row(parent, on_ok, on_cancel, ok_text="Confirm", cancel_text="Cancel"
 # Settings panel
 # ---------------------------------------------------------------------------
 
-AUTO_PROTON = "Automatic (dwproton, downloaded if missing)"
+AUTO_PROTON = N_("Automatic (dwproton, downloaded if missing)")
 
 
 class SettingsDialog(QDialog):
@@ -569,8 +570,8 @@ class SettingsDialog(QDialog):
     Works on its own copy of the config; nothing is written unless the user confirms.
     """
 
-    PAGES = ("General", "Game", "Profiles", "Servers", "Local server", "Compatibility", "Patch",
-             "About")
+    PAGES = (N_("General"), N_("Game"), N_("Profiles"), N_("Servers"), N_("Local server"), N_("Compatibility"), N_("Patch"),
+             N_("About"))
     progress = Signal(str)  # status text from download threads
     tick = Signal(object, str)  # download progress: fraction (or None) and a detail line
 
@@ -596,7 +597,7 @@ class SettingsDialog(QDialog):
         self.nav.setFocusPolicy(Qt.NoFocus)
         self.nav.setSpacing(2)
         for name in self.PAGES:
-            item = QListWidgetItem(name)
+            item = QListWidgetItem(tr(name))
             item.setSizeHint(QSize(0, 42))
             self.nav.addItem(item)
         h.addWidget(self.nav)
@@ -604,7 +605,7 @@ class SettingsDialog(QDialog):
         right = QVBoxLayout()
         right.setContentsMargins(30, 18, 18, 22)
         top = QHBoxLayout()
-        top.addWidget(QLabel("Settings", objectName="paneltitle"))
+        top.addWidget(QLabel(tr("Settings"), objectName="paneltitle"))
         top.addStretch()
         close = QToolButton(objectName="close")
         close.setIcon(svg_icon("close", INK))
@@ -646,7 +647,7 @@ class SettingsDialog(QDialog):
         v = QVBoxLayout(w)
         v.setContentsMargins(0, 0, 8, 0)
         v.setSpacing(8)
-        v.addWidget(QLabel(title, objectName="pagetitle"))
+        v.addWidget(QLabel(tr(title), objectName="pagetitle"))
         return w, v
 
     @staticmethod
@@ -656,11 +657,11 @@ class SettingsDialog(QDialog):
     def _with_browse(self, edit: QLineEdit, folder: bool, on_pick=None) -> QHBoxLayout:
         row = QHBoxLayout()
         row.addWidget(edit, 1)
-        b = QPushButton("Browse")
+        b = QPushButton(tr("Browse"))
 
         def pick():
-            p = (QFileDialog.getExistingDirectory(self, "Select folder", edit.text()) if folder
-                 else QFileDialog.getOpenFileName(self, "Select file", edit.text())[0])
+            p = (QFileDialog.getExistingDirectory(self, tr("Select folder"), edit.text()) if folder
+                 else QFileDialog.getOpenFileName(self, tr("Select file"), edit.text())[0])
             if p:
                 edit.setText(p)
                 if on_pick:
@@ -672,51 +673,57 @@ class SettingsDialog(QDialog):
     # -- pages ---------------------------------------------------------------------
     def _page_general(self) -> QWidget:
         w, v = self._page("General")
-        self._section(v, "Background")
-        self.bg_online = QCheckBox("A new picture on every start (Genshin Impact pictures from Konachan)")
+        self._section(v, tr("Language"))
+        self.language = QComboBox()
+        self.language.addItem(tr("Automatic (system language)"), "auto")
+        for code, name in i18n.LANGUAGES.items():
+            self.language.addItem(name, code)
+        v.addWidget(self.language)
+        self._section(v, tr("Background"))
+        self.bg_online = QCheckBox(tr("A new picture on every start (Genshin Impact pictures from Konachan)"))
         v.addWidget(self.bg_online)
-        self.bg_nsfw = QCheckBox("Allow NSFW pictures")
+        self.bg_nsfw = QCheckBox(tr("Allow NSFW pictures"))
         v.addWidget(self.bg_nsfw)
-        note = QLabel("The launcher keeps the last 10 pictures and shows them in turn, also without "
+        note = QLabel(tr("The launcher keeps the last 10 pictures and shows them in turn, also without "
                       "internet. Safe pictures come from konachan.net; pictures tagged as revealing "
-                      "are skipped. With NSFW allowed, konachan.com is used without a filter.",
+                      "are skipped. With NSFW allowed, konachan.com is used without a filter."),
                       objectName="muted", wordWrap=True)
         v.addWidget(note)
         self.background = QLineEdit()
-        self.background.setPlaceholderText("Own picture (optional, used instead)")
+        self.background.setPlaceholderText(tr("Own picture (optional, used instead)"))
         own = self._with_browse(self.background, folder=False)
-        forget = QPushButton("Remove saved pictures")
+        forget = QPushButton(tr("Remove saved pictures"))
         forget.clicked.connect(self._forget_pictures)
         own.addWidget(forget)
         v.addLayout(own)
 
-        self._section(v, "Accent colour")
+        self._section(v, tr("Accent colour"))
         self.accent = QComboBox()
         for name, color in ACCENTS.items():
-            self.accent.addItem(self._swatch(color), name, color)
-        self.accent.addItem("Custom…", "custom")
+            self.accent.addItem(self._swatch(color), tr(name), color)
+        self.accent.addItem(tr("Custom…"), "custom")
         self.accent.activated.connect(self._accent_picked)
         v.addWidget(self.accent, alignment=Qt.AlignLeft)
-        v.addWidget(QLabel("Colours the Start Game button and highlights.",
+        v.addWidget(QLabel(tr("Colours the Start Game button and highlights."),
                            objectName="muted"))
 
-        self._section(v, "Configuration")
+        self._section(v, tr("Configuration"))
         row = QHBoxLayout()
-        edit_ini = QPushButton("Edit config.ini…")
+        edit_ini = QPushButton(tr("Edit config.ini…"))
         edit_ini.clicked.connect(self._edit_ini)
         row.addWidget(edit_ini)
-        open_dir = QPushButton("Open config folder")
+        open_dir = QPushButton(tr("Open config folder"))
         open_dir.clicked.connect(lambda: open_path(self.work.path.parent))
         row.addWidget(open_dir)
-        open_log = QPushButton("Open game log")
+        open_log = QPushButton(tr("Open game log"))
         open_log.clicked.connect(lambda: open_path(paths.GAME_LOG))
         row.addWidget(open_log)
         row.addStretch()
         v.addLayout(row)
         v.addWidget(QLabel(str(self.work.path), objectName="muted"))
 
-        self._section(v, "Setup assistant")
-        wiz = QPushButton("Run the setup assistant again…")
+        self._section(v, tr("Setup assistant"))
+        wiz = QPushButton(tr("Run the setup assistant again…"))
         wiz.clicked.connect(self._run_wizard)
         v.addWidget(wiz, alignment=Qt.AlignLeft)
         v.addStretch()
@@ -724,34 +731,34 @@ class SettingsDialog(QDialog):
 
     def _page_game(self) -> QWidget:
         w, v = self._page("Game")
-        self._section(v, "Game install folder")
+        self._section(v, tr("Game install folder"))
         self.game_dir = QLineEdit()
-        self.game_dir.setPlaceholderText("Folder that contains GenshinImpact.exe")
+        self.game_dir.setPlaceholderText(tr("Folder that contains GenshinImpact.exe"))
         self.game_dir.textChanged.connect(self._update_game_state)
         v.addLayout(self._with_browse(self.game_dir, folder=True))
         self.game_state = QLabel("", objectName="muted")
         self.game_state.setTextFormat(Qt.RichText)
         v.addWidget(self.game_state)
-        open_game = QPushButton("Open game folder")
+        open_game = QPushButton(tr("Open game folder"))
         open_game.clicked.connect(lambda: self.game_dir.text().strip() and open_path(self.game_dir.text().strip()))
         v.addWidget(open_game, alignment=Qt.AlignLeft)
 
-        self._section(v, "Wine prefix")
+        self._section(v, tr("Wine prefix"))
         self.prefix = QLineEdit()
         v.addLayout(self._with_browse(self.prefix, folder=True))
-        v.addWidget(QLabel("Where Proton keeps its Windows environment for the game.", objectName="muted"))
+        v.addWidget(QLabel(tr("Where Proton keeps its Windows environment for the game."), objectName="muted"))
 
-        self._section(v, "Account pages")
-        self.browser_redirect = QCheckBox("Open “Register now” and “Forgot password” on the server")
+        self._section(v, tr("Account pages"))
+        self.browser_redirect = QCheckBox(tr("Open “Register now” and “Forgot password” on the server"))
         v.addWidget(self.browser_redirect)
-        note = QLabel("While the game runs, the in-game browser is routed through the launcher, so these "
+        note = QLabel(tr("While the game runs, the in-game browser is routed through the launcher, so these "
                       "links show the server's account page instead of HoYoverse's. Needs no admin "
                       "rights; everything is set up only inside the Wine prefix and removed when the "
-                      "game closes.", objectName="muted")
+                      "game closes."), objectName="muted")
         note.setWordWrap(True)
         v.addWidget(note)
-        clear = QPushButton("Clear in-game browser cache")
-        clear.setToolTip("Use this if a page in the game still looks old. Logins and settings stay.")
+        clear = QPushButton(tr("Clear in-game browser cache"))
+        clear.setToolTip(tr("Use this if a page in the game still looks old. Logins and settings stay."))
         clear.clicked.connect(self._clear_browser_cache)
         v.addWidget(clear, alignment=Qt.AlignLeft)
         v.addStretch()
@@ -759,18 +766,18 @@ class SettingsDialog(QDialog):
 
     def _page_profiles(self) -> QWidget:
         w, v = self._page("Profiles")
-        note = QLabel("A profile is a saved set of the game settings: game folder, Wine prefix, "
+        note = QLabel(tr("A profile is a saved set of the game settings: game folder, Wine prefix, "
                       "Proton, patch, selected server and account pages. Use one per game copy or "
                       "per setup and switch with ☰ → Profile. Changes always go into the active "
-                      "profile.", objectName="muted")
+                      "profile."), objectName="muted")
         note.setWordWrap(True)
         v.addWidget(note)
         self.profile_list = QListWidget(objectName="serverlist")
         self.profile_list.itemDoubleClicked.connect(lambda _i: self._switch_profile())
         v.addWidget(self.profile_list, 1)
         row = QHBoxLayout()
-        for text, slot in (("Save current as new…", self._new_profile), ("Switch to", self._switch_profile),
-                           ("Rename…", self._rename_profile), ("Remove", self._remove_profile)):
+        for text, slot in ((tr("Save current as new…"), self._new_profile), (tr("Switch to"), self._switch_profile),
+                           (tr("Rename…"), self._rename_profile), (tr("Remove"), self._remove_profile)):
             b = QPushButton(text)
             b.clicked.connect(slot)
             row.addWidget(b)
@@ -780,90 +787,87 @@ class SettingsDialog(QDialog):
 
     def _page_local(self) -> QWidget:
         w, v = self._page("Local server")
-        note = QLabel("Run a Grasscutter server on this PC, for playing without a server of your own. "
+        note = QLabel(tr("Run a Grasscutter server on this PC, for playing without a server of your own. "
                       "Press the download buttons below; nothing has to be installed by hand. "
-                      "The check below says what is still missing.", objectName="muted")
+                      "The check below says what is still missing."), objectName="muted")
         note.setWordWrap(True)
         v.addWidget(note)
 
-        self._section(v, "Server folder")
+        self._section(v, tr("Server folder"))
         self.local_dir = QLineEdit()
         self.local_dir.textChanged.connect(lambda _t: self._check_local())
         v.addLayout(self._with_browse(self.local_dir, folder=True))
         row = QHBoxLayout()
-        self.dl_server = QPushButton("Download server")
-        self.dl_server.setToolTip("Latest release of propanisen/Grasscutter, checksum-verified. "
-                                  "config.json and resources stay.")
+        self.dl_server = QPushButton(tr("Download server"))
+        self.dl_server.setToolTip(tr("Latest release of propanisen/Grasscutter, checksum-verified. "
+                                  "config.json and resources stay."))
         self.dl_server.clicked.connect(self._download_server)
         row.addWidget(self.dl_server)
-        self.dl_res = QPushButton("Download resources")
-        self.dl_res.setToolTip("The resource pack (about 500 MB to download, 3 GB on disk; needs git).")
+        self.dl_res = QPushButton(tr("Download resources"))
+        self.dl_res.setToolTip(tr("The resource pack (about 500 MB to download, 3 GB on disk; needs git)."))
         self.dl_res.clicked.connect(self._download_resources)
         row.addWidget(self.dl_res)
-        self.dl_mongo = QPushButton("Download MongoDB")
-        self.dl_mongo.setToolTip("MongoDB 8.0 from mongodb.com (about 100 MB), checksum-verified. It "
-                                 "runs only while the local server runs, on this PC only.")
+        self.dl_mongo = QPushButton(tr("Download MongoDB"))
+        self.dl_mongo.setToolTip(tr("MongoDB 8.0 from mongodb.com (about 100 MB), checksum-verified. It "
+                                 "runs only while the local server runs, on this PC only."))
         self.dl_mongo.clicked.connect(self._download_mongo)
         row.addWidget(self.dl_mongo)
         row.addStretch()
         v.addLayout(row)
         row = QHBoxLayout()
-        open_dir = QPushButton("Open folder")
+        open_dir = QPushButton(tr("Open folder"))
         open_dir.clicked.connect(lambda: self.local_dir.text().strip() and open_path(self.local_dir.text().strip()))
         row.addWidget(open_dir)
-        open_log = QPushButton("Open server log")
+        open_log = QPushButton(tr("Open server log"))
         open_log.clicked.connect(lambda: open_path(local_server.log_file(self._local_folder())))
         row.addWidget(open_log)
         row.addStretch()
         v.addLayout(row)
-        self.dl_row = ProgressRow("Download")
+        self.dl_row = ProgressRow(tr("Download"))
         self.dl_row.hide()
         self.tick.connect(self.dl_row.tick)
         v.addWidget(self.dl_row)
 
-        self._section(v, "Java")
+        self._section(v, tr("Java"))
         self.java = QLineEdit()
-        self.java.setPlaceholderText("java")
-        self.java.setToolTip("Leave at “java”: the launcher uses a system Java 21, else the one "
-                             "it downloaded. Or pick a java executable.")
+        self.java.setPlaceholderText(tr("java"))
+        self.java.setToolTip(tr("Leave at “java”: the launcher uses a system Java 21, else the one "
+                             "it downloaded. Or pick a java executable."))
         self.java.editingFinished.connect(self._check_local)
         java_row = self._with_browse(self.java, folder=False, on_pick=self._check_local)
-        self.dl_java = QPushButton("Download Java")
-        self.dl_java.setToolTip("Java 21 (Eclipse Temurin JRE, about 50 MB) from adoptium.net, "
-                                "checksum-verified, only for the launcher.")
+        self.dl_java = QPushButton(tr("Download Java"))
+        self.dl_java.setToolTip(tr("Java 21 (Eclipse Temurin JRE, about 50 MB) from adoptium.net, "
+                                "checksum-verified, only for the launcher."))
         self.dl_java.clicked.connect(self._download_java)
         java_row.addWidget(self.dl_java)
         v.addLayout(java_row)
 
-        self.local_autostart = QCheckBox("Start the local server when the launcher opens (and stop "
-                                         "it when the launcher closes)")
+        self.local_autostart = QCheckBox(tr("Start the local server when the launcher opens (and stop "
+                                         "it when the launcher closes)"))
         v.addWidget(self.local_autostart)
 
-        self._section(v, "Android data (optional)")
+        self._section(v, tr("Android data (optional)"))
         self.android_mirror = QLineEdit()
-        self.android_mirror.setPlaceholderText("Folder with the Android 7.2 game data; empty = phones "
-                                               "download from the official server")
+        self.android_mirror.setPlaceholderText(tr("Folder with the Android 7.2 game data; empty = phones "
+                                               "download from the official server"))
         v.addLayout(self._with_browse(self.android_mirror, folder=True))
-        v.addWidget(QLabel(f'Phones then download the game data (about 78 GB) from this PC. How to '
-                           f'fill the folder: <a href="{ANDROID_MIRROR_GUIDE}">mirror guide</a>. '
-                           "Phones need to reach this PC: open TCP 8088 and UDP 22101 in the firewall. "
-                           "Takes effect when the local server starts.", objectName="muted",
+        v.addWidget(QLabel(tr('Phones then download the game data (about 78 GB) from this PC. How to fill the folder: <a href="{ANDROID_MIRROR_GUIDE}">mirror guide</a>. Phones need to reach this PC: open TCP 8088 and UDP 22101 in the firewall. Takes effect when the local server starts.').format(ANDROID_MIRROR_GUIDE=ANDROID_MIRROR_GUIDE), objectName="muted",
                            wordWrap=True, openExternalLinks=True))
 
-        self._section(v, "Backup")
+        self._section(v, tr("Backup"))
         row = QHBoxLayout()
-        save = QPushButton("Back up database…")
-        save.setToolTip("Accounts, characters and the server's config.json as one zip file.")
+        save = QPushButton(tr("Back up database…"))
+        save.setToolTip(tr("Accounts, characters and the server's config.json as one zip file."))
         save.clicked.connect(self._backup)
         row.addWidget(save)
-        load = QPushButton("Restore backup…")
-        load.setToolTip("Replaces the local database; the current one is kept next to it.")
+        load = QPushButton(tr("Restore backup…"))
+        load.setToolTip(tr("Replaces the local database; the current one is kept next to it."))
         load.clicked.connect(self._restore)
         row.addWidget(load)
         row.addStretch()
         v.addLayout(row)
 
-        self._section(v, "Check")
+        self._section(v, tr("Check"))
         self.local_state = QLabel("", objectName="muted")
         self.local_state.setWordWrap(True)
         self.local_state.setTextFormat(Qt.RichText)
@@ -875,14 +879,14 @@ class SettingsDialog(QDialog):
 
     def _page_servers(self) -> QWidget:
         w, v = self._page("Servers")
-        v.addWidget(QLabel("Private servers you can connect to. The selected one is used on launch.",
+        v.addWidget(QLabel(tr("Private servers you can connect to. The selected one is used on launch."),
                            objectName="muted"))
         self.server_list = QListWidget(objectName="serverlist")
         self.server_list.itemDoubleClicked.connect(lambda _i: self._edit_server())
         v.addWidget(self.server_list, 1)
         row = QHBoxLayout()
-        for text, slot in (("Add", self._add_server), ("Edit", self._edit_server),
-                           ("Remove", self._remove_server)):
+        for text, slot in ((tr("Add"), self._add_server), (tr("Edit"), self._edit_server),
+                           (tr("Remove"), self._remove_server)):
             b = QPushButton(text)
             b.clicked.connect(slot)
             row.addWidget(b)
@@ -892,54 +896,55 @@ class SettingsDialog(QDialog):
 
     def _page_compat(self) -> QWidget:
         w, v = self._page("Compatibility")
-        self._section(v, "Proton")
+        self._section(v, tr("Proton"))
         self.proton = QComboBox()
         self.proton.setEditable(True)
-        self.proton.addItem(AUTO_PROTON)
+        self.proton.addItem(tr(AUTO_PROTON))
         self.proton.addItems(list(runner.PROTON_CHOICES) + [str(p) for p in runner.installed_protons()])
         row = QHBoxLayout()
         row.addWidget(self.proton, 1)
-        self.dl_proton = QPushButton("Download dwproton")
+        self.dl_proton = QPushButton(tr("Download dwproton"))
         self.dl_proton.clicked.connect(self._download_proton)
         row.addWidget(self.dl_proton)
         v.addLayout(row)
         installed = runner.installed_dwproton()
-        self.proton_status = QLabel(f"Installed: {installed.name}" if installed else "dwproton not installed yet",
+        self.proton_status = QLabel(tr('Installed: {name}').format(name=installed.name) if installed else tr("dwproton not installed yet"),
                                     objectName="muted")
         v.addWidget(self.proton_status)
-        v.addWidget(QLabel("Automatic uses dwproton, which current game versions need on Linux. "
-                           "You can also pick a Proton name umu knows or a path to a Proton folder.",
+        v.addWidget(QLabel(tr("Automatic uses dwproton, which current game versions need on Linux. "
+                           "You can also pick a Proton name umu knows or a path to a Proton folder."),
                            objectName="muted", wordWrap=True))
         umu = runner.umu_run()
-        self._section(v, "umu-launcher")
+        self._section(v, tr("umu-launcher"))
         v.addWidget(QLabel(f"✔ {umu}" if umu else
-                           '<span style="color:#c94f4f">✘ umu-run not found — install umu-launcher</span>',
+                           tr('<span style="color:#c94f4f">✘ umu-run not found — install umu-launcher</span>'),
                            objectName="muted"))
         v.addStretch()
         return w
 
     def _page_patch(self) -> QWidget:
         w, v = self._page("Patch")
-        self._section(v, "Patch source")
+        self._section(v, tr("Patch source"))
         self.patch_source = QComboBox()
-        self.patch_source.addItem("Verified release (download from GitHub)", "release")
-        self.patch_source.addItem("Local file (own ext.dll)", "file")
+        self.patch_source.addItem(tr("Verified release (download from GitHub)"), "release")
+        self.patch_source.addItem(tr("Local file (own ext.dll)"), "file")
         self.patch_source.currentIndexChanged.connect(self._update_patch_file_enabled)
         v.addWidget(self.patch_source)
         self.patch_file = QLineEdit()
-        self.patch_file.setPlaceholderText("Path to your own ext.dll")
+        self.patch_file.setPlaceholderText(tr("Path to your own ext.dll"))
         v.addLayout(self._with_browse(self.patch_file, folder=False))
 
-        self._section(v, "Current patch")
+        self._section(v, tr("Current patch"))
         info = self.main.patch_info
-        text = (f"{info.short()} · {'verified release' if info.source == 'release' else 'unverified custom file'}"
-                if info else "No patch loaded")
+        kind = tr("verified release") if info and info.source == "release" else tr("unverified custom file")
+        text = (f"{info.short()} · {kind}"
+                if info else tr("No patch loaded"))
         v.addWidget(QLabel(text, objectName="muted", wordWrap=True))
-        src = QPushButton("Patch source code")
+        src = QPushButton(tr("Patch source code"))
         src.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(f"https://github.com/{PATCH_REPO}")))
         v.addWidget(src, alignment=Qt.AlignLeft)
-        v.addWidget(QLabel("The patch is copied into the game only while it runs; the original "
-                           "Astrolabe.dll is restored afterwards.", objectName="muted", wordWrap=True))
+        v.addWidget(QLabel(tr("The patch is copied into the game only while it runs; the original "
+                           "Astrolabe.dll is restored afterwards."), objectName="muted", wordWrap=True))
         v.addStretch()
         return w
 
@@ -952,16 +957,16 @@ class SettingsDialog(QDialog):
             head.addWidget(ic)
         col = QVBoxLayout()
         col.addWidget(QLabel(f"<b>{APP_NAME}</b> {__version__}"))
-        col.addWidget(QLabel("Grasscutter private server launcher for Linux", objectName="muted"))
+        col.addWidget(QLabel(tr("Grasscutter private server launcher for Linux"), objectName="muted"))
         head.addLayout(col)
         head.addStretch()
         v.addLayout(head)
 
         row = QHBoxLayout()
-        self.check_btn = QPushButton("Check for updates")
+        self.check_btn = QPushButton(tr("Check for updates"))
         self.check_btn.clicked.connect(self._check_updates)
         row.addWidget(self.check_btn)
-        gh = QPushButton("GitHub")
+        gh = QPushButton(tr("GitHub"))
         gh.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(REPO_URL)))
         row.addWidget(gh)
         row.addStretch()
@@ -969,16 +974,17 @@ class SettingsDialog(QDialog):
         self.update_status = QLabel("", objectName="muted")
         v.addWidget(self.update_status)
         v.addSpacing(10)
-        v.addWidget(QLabel("Unofficial fan-made tool for private servers you run yourself. Not "
+        v.addWidget(QLabel(tr("Unofficial fan-made tool for private servers you run yourself. Not "
                            "affiliated with or endorsed by HoYoverse / miHoYo. Never use your official "
-                           "account credentials with a private server.", objectName="muted", wordWrap=True))
-        v.addWidget(QLabel("License: GPL-3.0-or-later", objectName="muted"))
+                           "account credentials with a private server."), objectName="muted", wordWrap=True))
+        v.addWidget(QLabel(tr("License: GPL-3.0-or-later"), objectName="muted"))
         v.addStretch()
         return w
 
     # -- load / save -------------------------------------------------------------
     def _load(self) -> None:
         c = self.work
+        self.language.setCurrentIndex(max(self.language.findData(c.get("language") or "auto"), 0))
         self.background.setText(c.get("background"))
         self.bg_online.setChecked(c.get("background_online") != "0")
         self.bg_nsfw.setChecked(c.get("background_nsfw") == "1")
@@ -991,7 +997,7 @@ class SettingsDialog(QDialog):
         self.game_dir.setText(c.get("game_dir"))
         self.prefix.setText(str(c.prefix))
         self.browser_redirect.setChecked(c.get("browser_redirect") != "0")
-        self.proton.setCurrentText(c.get("proton") or AUTO_PROTON)
+        self.proton.setCurrentText(c.get("proton") or tr(AUTO_PROTON))
         idx = self.patch_source.findData(c.get("patch_source"))
         self.patch_source.setCurrentIndex(max(idx, 0))
         self.patch_file.setText(c.get("patch_file"))
@@ -1012,7 +1018,7 @@ class SettingsDialog(QDialog):
         c.set("java", self.java.text().strip() or "java")
         c.set("local_server_autostart", "1" if self.local_autostart.isChecked() else "0")
         proton = self.proton.currentText().strip()
-        c.set("proton", "" if proton == AUTO_PROTON else proton)  # empty = automatic
+        c.set("proton", "" if proton == tr(AUTO_PROTON) else proton)  # empty = automatic
         c.set("prefix", self.prefix.text().strip())
         c.set("browser_redirect", "1" if self.browser_redirect.isChecked() else "0")
         c.set("game_dir", self.game_dir.text().strip())
@@ -1020,6 +1026,7 @@ class SettingsDialog(QDialog):
         c.set("patch_file", self.patch_file.text().strip())
         c.set("background", self.background.text().strip())
         c.set("background_online", "1" if self.bg_online.isChecked() else "0")
+        c.set("language", self.language.currentData() or "auto")
         nsfw = "1" if self.bg_nsfw.isChecked() else "0"
         if nsfw != c.get("background_nsfw"):
             wallpapers.clear()  # pictures saved under the other setting go
@@ -1039,13 +1046,13 @@ class SettingsDialog(QDialog):
         idx = self.accent.findData(color)
         if idx < 0:
             idx = self.accent.count() - 1  # "Custom…" entry, shown with the colour
-            self.accent.insertItem(idx, self._swatch(color), f"Custom {color}", color)
+            self.accent.insertItem(idx, self._swatch(color), tr('Custom {color}').format(color=color), color)
         self.accent.setCurrentIndex(idx)
 
     def _accent_picked(self, idx: int) -> None:
         if self.accent.itemData(idx) != "custom":
             return
-        c = QColorDialog.getColor(QColor(self.work.get("accent") or DEFAULT_ACCENT), self, "Accent colour")
+        c = QColorDialog.getColor(QColor(self.work.get("accent") or DEFAULT_ACCENT), self, tr("Accent colour"))
         self._set_accent(c.name() if c.isValid() else (self.work.get("accent") or DEFAULT_ACCENT))
 
     # profiles
@@ -1053,7 +1060,7 @@ class SettingsDialog(QDialog):
         self.profile_list.clear()
         active = self.work.active_profile()
         for name in self.work.profiles():
-            item = QListWidgetItem(name + ("    —    active" if name == active else ""))
+            item = QListWidgetItem(name + (tr("    —    active") if name == active else ""))
             item.setSizeHint(QSize(0, 36))
             item.setData(Qt.UserRole, name)
             self.profile_list.addItem(item)
@@ -1065,17 +1072,17 @@ class SettingsDialog(QDialog):
         return item.data(Qt.UserRole) if item else None
 
     def _ask_profile_name(self, title: str, text: str = "") -> str | None:
-        name, ok = QInputDialog.getText(self, title, "Profile name:", text=text)
+        name, ok = QInputDialog.getText(self, title, tr("Profile name:"), text=text)
         name = name.strip().replace("[", "").replace("]", "")
         if not ok or not name:
             return None
         if name in self.work.profiles() and name != text:
-            QMessageBox.warning(self, APP_NAME, f"A profile named '{name}' already exists.")
+            QMessageBox.warning(self, APP_NAME, tr("A profile named '{name}' already exists.").format(name=name))
             return None
         return name
 
     def _new_profile(self):
-        name = self._ask_profile_name("New profile")
+        name = self._ask_profile_name(tr("New profile"))
         if name:
             self._collect()
             self.work.save_profile(name)
@@ -1090,15 +1097,14 @@ class SettingsDialog(QDialog):
 
     def _rename_profile(self):
         old = self._selected_profile()
-        new = old and self._ask_profile_name("Rename profile", old)
+        new = old and self._ask_profile_name(tr("Rename profile"), old)
         if new:
             self.work.rename_profile(old, new)
             self._reload_profiles(select=new)
 
     def _remove_profile(self):
         name = self._selected_profile()
-        if name and QMessageBox.question(self, "Remove profile", f"Remove profile '{name}'? The "
-                                         "settings in use stay as they are.") == QMessageBox.Yes:
+        if name and QMessageBox.question(self, tr("Remove profile"), tr("Remove profile '{name}'? The settings in use stay as they are.").format(name=name)) == QMessageBox.Yes:
             self.work.remove_profile(name)
             self._reload_profiles()
 
@@ -1108,30 +1114,30 @@ class SettingsDialog(QDialog):
 
     def _check_local(self):
         folder, java = self._local_folder(), self.java.text().strip() or "java"
-        self.local_state.setText("Checking…")
+        self.local_state.setText(tr("Checking…"))
 
         def show(found):
             jar, issues = found
-            head = f"Server: {jar.name}" if jar else "Server: not downloaded yet"
+            head = tr('Server: {name}').format(name=jar.name) if jar else tr("Server: not downloaded yet")
             mongo = mongodb.installed_version()
-            head += f" · MongoDB: {mongo}" if mongo else ""
+            head += tr(' · MongoDB: {mongo}').format(mongo=mongo) if mongo else ""
             own_java = java_runtime.installed_version()
-            head += f" · Java: {own_java}" if own_java else ""
+            head += tr(' · Java: {own_java}').format(own_java=own_java) if own_java else ""
             if issues:
                 body = "<br>".join("✘ " + i for i in issues)
-                body += (f'<br>Help: <a href="{local_server.SETUP_GUIDE}">server setup guide</a>')
+                body += (tr('<br>Help: <a href="{SETUP_GUIDE}">server setup guide</a>').format(SETUP_GUIDE=local_server.SETUP_GUIDE))
             else:
-                body = "✔ Ready. Start it with ☰ → Start local server."
+                body = tr("✔ Ready. Start it with ☰ → Start local server.")
             self.local_state.setText(f"{head}<br>{body}")
         run_bg(lambda: (local_server.find_jar(folder), local_server.problems(folder, java)), show,
                owner=self)
 
-    def _run_download(self, work, done_text: str, name: str = "Download"):
+    def _run_download(self, work, done_text: str, name: str = N_("Download")):
         buttons = (self.dl_server, self.dl_res, self.dl_mongo, self.dl_java)
         for b in buttons:
             b.setEnabled(False)
-        self.dl_row.name.setText(name)
-        self.dl_row.tick(None, "Starting…")
+        self.dl_row.name.setText(tr(name))
+        self.dl_row.tick(None, tr("Starting…"))
         self.dl_row.show()
 
         def finish(result):
@@ -1150,7 +1156,7 @@ class SettingsDialog(QDialog):
 
     def _forget_pictures(self):
         wallpapers.clear()
-        QMessageBox.information(self, APP_NAME, "Saved background pictures removed.")
+        QMessageBox.information(self, APP_NAME, tr("Saved background pictures removed."))
 
     def _run_wizard(self):
         self.reject()
@@ -1158,8 +1164,8 @@ class SettingsDialog(QDialog):
 
     def _backup_blocked(self) -> bool:
         if self.main.local.running():
-            QMessageBox.information(self, APP_NAME, "Stop the local server first (☰ → Stop local "
-                                    "server), so the database files are complete.")
+            QMessageBox.information(self, APP_NAME, tr("Stop the local server first (☰ → Stop local "
+                                    "server), so the database files are complete."))
             return True
         return False
 
@@ -1168,22 +1174,22 @@ class SettingsDialog(QDialog):
             return
         import time as _time
         name = f"gclauncher-backup-{_time.strftime('%Y-%m-%d')}.zip"
-        dest = QFileDialog.getSaveFileName(self, "Back up database", str(Path.home() / name),
-                                           "Backup (*.zip)")[0]
+        dest = QFileDialog.getSaveFileName(self, tr("Back up database"), str(Path.home() / name),
+                                           tr("Backup (*.zip)"))[0]
         if not dest:
             return
         folder = self._local_folder()
-        self.local_state.setText("Writing the backup…")
+        self.local_state.setText(tr("Writing the backup…"))
         run_bg(lambda: backup.create(Path(dest), folder),
-               lambda p: (self.local_state.setText(f"✔ Backup saved: {p}"),
-                          QMessageBox.information(self, APP_NAME, f"Backup saved:\n{p}")),
+               lambda p: (self.local_state.setText(tr('✔ Backup saved: {p}').format(p=p)),
+                          QMessageBox.information(self, APP_NAME, tr('Backup saved:\n{p}').format(p=p))),
                lambda m: self.local_state.setText(f"✘ {m}"), owner=self)
 
     def _restore(self):
         if self._backup_blocked():
             return
-        src = QFileDialog.getOpenFileName(self, "Restore backup", str(Path.home()),
-                                          "Backup (*.zip)")[0]
+        src = QFileDialog.getOpenFileName(self, tr("Restore backup"), str(Path.home()),
+                                          tr("Backup (*.zip)"))[0]
         if not src:
             return
         try:
@@ -1191,41 +1197,39 @@ class SettingsDialog(QDialog):
         except backup.BackupError as e:
             QMessageBox.warning(self, APP_NAME, str(e))
             return
-        if QMessageBox.question(self, APP_NAME, f"Restore the backup from {info.get('created')}?\n\n"
-                                "It replaces the local server's accounts and characters. The "
-                                "current database is kept next to it as a copy.") != QMessageBox.Yes:
+        if QMessageBox.question(self, APP_NAME, tr("Restore the backup from {get}?\n\nIt replaces the local server's accounts and characters. The current database is kept next to it as a copy.").format(get=info.get('created'))) != QMessageBox.Yes:
             return
         folder = self._local_folder()
-        self.local_state.setText("Restoring…")
+        self.local_state.setText(tr("Restoring…"))
         run_bg(lambda: backup.restore(Path(src), folder),
-               lambda _m: self.local_state.setText("✔ Backup restored. Start the local server to use it."),
+               lambda _m: self.local_state.setText(tr("✔ Backup restored. Start the local server to use it.")),
                lambda m: self.local_state.setText(f"✘ {m}"), owner=self)
 
     def _download_java(self):
         self._run_download(lambda: java_runtime.download(self.progress.emit, self.tick.emit),
-                           "Java {result} is ready.", "Java 21")
+                           tr("Java {result} is ready."), tr("Java 21"))
 
     def _download_mongo(self):
         self._run_download(lambda: mongodb.download(self.progress.emit, self.tick.emit),
-                           "MongoDB {result} is ready.", "MongoDB 8.0")
+                           tr("MongoDB {result} is ready."), tr("MongoDB 8.0"))
 
     def _download_server(self):
         folder = self._local_folder()
         self._run_download(lambda: local_server.download_server(folder, self.progress.emit, self.tick.emit),
-                           "Server {result} is ready in " + str(folder) + ".", "Grasscutter server")
+                           tr("Server {result} is ready in ") + str(folder) + ".", tr("Grasscutter server"))
 
     def _download_resources(self):
         folder = self._local_folder()
         self._run_download(lambda: local_server.download_resources(folder, self.progress.emit, self.tick.emit),
-                           "The resource pack is ready.", "Resource pack")
+                           tr("The resource pack is ready."), tr("Resource pack"))
 
     def _clear_browser_cache(self):
         text = self.game_dir.text().strip()
         if not text:
-            QMessageBox.information(self, APP_NAME, "Set the game folder first.")
+            QMessageBox.information(self, APP_NAME, tr("Set the game folder first."))
             return
         browser_proxy.clear_browser_cache(Path(text).expanduser())
-        QMessageBox.information(self, APP_NAME, "In-game browser cache cleared.")
+        QMessageBox.information(self, APP_NAME, tr("In-game browser cache cleared."))
 
     def _update_game_state(self):
         text = self.game_dir.text().strip()
@@ -1270,36 +1274,35 @@ class SettingsDialog(QDialog):
 
     def _remove_server(self):
         srv = self._selected_server()
-        if srv and QMessageBox.question(self, "Remove server", f"Remove '{srv.name}'?") == QMessageBox.Yes:
+        if srv and QMessageBox.question(self, tr("Remove server"), tr("Remove '{name}'?").format(name=srv.name)) == QMessageBox.Yes:
             self.work.remove_server(srv.name)
             self._reload_servers()
 
     def _download_proton(self):
         self.dl_proton.setEnabled(False)
-        self.proton_status.setText("Downloading dwproton…")
+        self.proton_status.setText(tr("Downloading dwproton…"))
         run_bg(
             lambda: runner.ensure_dwproton(progress=lambda m: None),
             self._proton_downloaded,
-            lambda e: (self.dl_proton.setEnabled(True), self.proton_status.setText(f"Failed: {e}")),
+            lambda e: (self.dl_proton.setEnabled(True), self.proton_status.setText(tr('Failed: {e}').format(e=e))),
             owner=self,
         )
 
     def _proton_downloaded(self, path):
         self.dl_proton.setEnabled(True)
-        self.proton_status.setText(f"Installed: {Path(path).name}")
+        self.proton_status.setText(tr('Installed: {name}').format(name=Path(path).name))
 
     def _check_updates(self):
         self.check_btn.setEnabled(False)
-        self.update_status.setText("Checking…")
+        self.update_status.setText(tr("Checking…"))
 
         def done(up):
             self.check_btn.setEnabled(True)
             if up:
-                self.update_status.setText(f"Version {up.version} is available — use the update button "
-                                           "above the links on the right.")
+                self.update_status.setText(tr('Version {version} is available — use the update button above the links on the right.').format(version=up.version))
                 self.main._on_update_check(up)
             else:
-                self.update_status.setText("You are on the latest version (or GitHub is unreachable).")
+                self.update_status.setText(tr("You are on the latest version (or GitHub is unreachable)."))
         run_bg(updater.check, done, owner=self)
 
     def _edit_ini(self):
@@ -1388,7 +1391,7 @@ class ServerTile(QToolButton):
         self._paint()
 
     def _where(self) -> str:
-        return f"{self.srv.name} · " + ("server on this PC" if self.srv.local_key else self.srv.address)
+        return f"{self.srv.name} · " + (tr("server on this PC") if self.srv.local_key else self.srv.address)
 
     def set_online(self, online: bool | None, detail: str = "") -> None:
         self.online = online
@@ -1481,7 +1484,7 @@ class NewsBanner(QWidget):
         p.setFont(f)
         p.setPen(accent)
         p.drawText(QRectF(left, 12, width, 18), Qt.AlignLeft | Qt.AlignVCenter,
-                   f"{item.source.upper()} · {item.date}")
+                   f"{tr(item.source).upper()} · {item.date}")
         for i in range(len(self.items)):
             p.setPen(Qt.NoPen)
             p.setBrush(accent if i == self.index else QColor(255, 255, 255, 90))
@@ -1522,7 +1525,7 @@ class NewsRow(QFrame):
         h = QHBoxLayout(self)
         h.setContentsMargins(6, 4, 6, 4)
         h.setSpacing(8)
-        src = QLabel(item.source.upper(), objectName="newssrc")
+        src = QLabel(tr(item.source).upper(), objectName="newssrc")
         src.setFixedWidth(64)
         h.addWidget(src)
         title = QLabel(objectName="newsrowtitle")
@@ -1623,7 +1626,7 @@ class MainWindow(QMainWindow):
             logo.setToolTip(f"{APP_NAME} {__version__}")
             v.addWidget(logo, alignment=Qt.AlignHCenter)
         v.addSpacing(6)
-        v.addWidget(QLabel("SERVERS", objectName="raillabel"), alignment=Qt.AlignHCenter)
+        v.addWidget(QLabel(tr("SERVERS"), objectName="raillabel"), alignment=Qt.AlignHCenter)
         holder = QWidget()
         self.tile_box = QVBoxLayout(holder)
         self.tile_box.setContentsMargins(0, 0, 0, 0)
@@ -1643,12 +1646,12 @@ class MainWindow(QMainWindow):
         add.setIcon(svg_icon("plus"))
         add.setIconSize(QSize(20, 20))
         add.setFixedSize(60, 38)
-        add.setToolTip("Add a server, or make a new one on this PC")
+        add.setToolTip(tr("Add a server, or make a new one on this PC"))
         add.setCursor(Qt.PointingHandCursor)
         add.setPopupMode(QToolButton.InstantPopup)
         add_menu = QMenu(add)
-        add_menu.addAction(svg_icon("link"), "Add a server by its address…", self.add_server)
-        add_menu.addAction(svg_icon("server"), "New server on this PC…", self.new_local_server)
+        add_menu.addAction(svg_icon("link"), tr("Add a server by its address…"), self.add_server)
+        add_menu.addAction(svg_icon("server"), tr("New server on this PC…"), self.new_local_server)
         add.setMenu(add_menu)
         add.setStyleSheet("QToolButton::menu-indicator { image: none; }")
         v.addWidget(add, alignment=Qt.AlignHCenter)
@@ -1659,7 +1662,7 @@ class MainWindow(QMainWindow):
         cog.setIcon(svg_icon("gear"))
         cog.setIconSize(QSize(24, 24))
         cog.setFixedSize(46, 46)
-        cog.setToolTip("Settings")
+        cog.setToolTip(tr("Settings"))
         cog.setCursor(Qt.PointingHandCursor)
         cog.clicked.connect(lambda: self.open_settings())
         v.addWidget(cog, alignment=Qt.AlignHCenter)
@@ -1673,7 +1676,7 @@ class MainWindow(QMainWindow):
         v.setSpacing(6)
         kick = QHBoxLayout()
         kick.setSpacing(10)
-        self.kicker = QLabel("◆  GAME", objectName="kicker")
+        self.kicker = QLabel(tr("◆  GAME"), objectName="kicker")
         kick.addWidget(self.kicker)
         self.pill = QLabel("", objectName="pill")
         self.pill.hide()
@@ -1692,12 +1695,12 @@ class MainWindow(QMainWindow):
         v.addSpacing(8)
         row = QHBoxLayout()
         row.setSpacing(10)
-        works = QPushButton("What works", objectName="ghost")
+        works = QPushButton(tr("What works"), objectName="ghost")
         works.setCursor(Qt.PointingHandCursor)
-        works.setToolTip("What works on the server and what does not")
+        works.setToolTip(tr("What works on the server and what does not"))
         works.clicked.connect(lambda: open_url(news.STATUS_PAGE))
         row.addWidget(works)
-        self.next_bg = self._round_button("image", "Next background", self.next_background, "round", 36)
+        self.next_bg = self._round_button("image", tr("Next background"), self.next_background, "round", 36)
         row.addWidget(self.next_bg)
         row.addStretch()
         v.addLayout(row)
@@ -1725,8 +1728,9 @@ class MainWindow(QMainWindow):
         tabs.setContentsMargins(4, 6, 0, 0)
         tabs.setSpacing(0)
         self.news_tabs = QButtonGroup(card)
-        for name in ("All", "Server", "Launcher", "Android"):
-            b = QPushButton(name, objectName="tab")
+        for name in (N_("All"), N_("Server"), N_("Launcher"), N_("Android")):
+            b = QPushButton(tr(name), objectName="tab")
+            b.setProperty("source", name)
             b.setCheckable(True)
             b.setCursor(Qt.PointingHandCursor)
             b.setChecked(name == "All")
@@ -1734,12 +1738,12 @@ class MainWindow(QMainWindow):
             self.news_tabs.addButton(b)
             tabs.addWidget(b)
         tabs.addStretch()
-        tabs.addWidget(self._round_button("refresh", "Reload news", self.refresh_news, "round", 28))
+        tabs.addWidget(self._round_button("refresh", tr("Reload news"), self.refresh_news, "round", 28))
         v.addLayout(tabs)
         self.news_list = QVBoxLayout()
         self.news_list.setSpacing(0)
         v.addLayout(self.news_list)
-        self.news_empty = QLabel("Loading…", objectName="newsempty")
+        self.news_empty = QLabel(tr("Loading…"), objectName="newsempty")
         v.addWidget(self.news_empty)
         return card
 
@@ -1758,11 +1762,11 @@ class MainWindow(QMainWindow):
             g.addWidget(val, r, 1)
             return val
 
-        self.game_state = row(0, "Game")
-        self.patch_label = row(1, "Patch")
-        self.proton_label = row(2, "Proton")
-        self.profile_label = row(3, "Profile")
-        self.local_label = row(4, "This PC")
+        self.game_state = row(0, tr("Game"))
+        self.patch_label = row(1, tr("Patch"))
+        self.proton_label = row(2, tr("Proton"))
+        self.profile_label = row(3, tr("Profile"))
+        self.local_label = row(4, tr("This PC"))
         self._row_keys = {lbl: g.itemAtPosition(r, 0).widget() for r, lbl in
                           ((3, self.profile_label), (4, self.local_label))}
         g.setColumnStretch(1, 1)
@@ -1780,9 +1784,9 @@ class MainWindow(QMainWindow):
         links = QVBoxLayout()
         links.setSpacing(10)
         for icon, tip, url in PROJECT_LINKS:
-            links.addWidget(self._round_button(icon, tip, lambda _=False, u=url: open_url(u), "link", 40))
-        links.addWidget(self._round_button("user", "Account page: create an account or change the "
-                                           "password", self.open_account_page, "link", 40))
+            links.addWidget(self._round_button(icon, tr(tip), lambda _=False, u=url: open_url(u), "link", 40))
+        links.addWidget(self._round_button("user", tr("Account page: create an account or change the "
+                                           "password"), self.open_account_page, "link", 40))
         top.addLayout(links)
         v.addLayout(top)
         v.addStretch(1)
@@ -1798,7 +1802,7 @@ class MainWindow(QMainWindow):
         launch_row = QHBoxLayout()
         launch_row.setSpacing(12)
         launch_row.addStretch()
-        self.play = QPushButton("Start Game", objectName="launch")
+        self.play = QPushButton(tr("Start Game"), objectName="launch")
         self.play.setCursor(Qt.PointingHandCursor)
         self.play.setMinimumWidth(320)
         self.play.setIcon(play_badge(self.cfg.get("accent")))
@@ -1808,7 +1812,7 @@ class MainWindow(QMainWindow):
         self.menu_btn = QToolButton(objectName="menubtn")
         self.menu_btn.setIcon(svg_icon("menu"))
         self.menu_btn.setIconSize(QSize(24, 24))
-        self.menu_btn.setToolTip("Quick actions")
+        self.menu_btn.setToolTip(tr("Quick actions"))
         self.menu_btn.setCursor(Qt.PointingHandCursor)
         self.menu_btn.setPopupMode(QToolButton.InstantPopup)
         self.menu_btn.setMenu(self._build_quick_menu())
@@ -1828,26 +1832,26 @@ class MainWindow(QMainWindow):
     def _build_quick_menu(self) -> QMenu:
         """Actions only; every setting stays behind the gear."""
         m = QMenu(self)
-        self.act_patch = m.addAction("Update patch now", lambda: self.load_patch(online=True))
-        self.act_restore = m.addAction("Restore original game files", self.restore_game_files)
-        self.act_proton = m.addAction("Download / update dwproton", self.download_proton)
-        self.act_webcache = m.addAction("Clear in-game browser cache", self.clear_browser_cache)
+        self.act_patch = m.addAction(tr("Update patch now"), lambda: self.load_patch(online=True))
+        self.act_restore = m.addAction(tr("Restore original game files"), self.restore_game_files)
+        self.act_proton = m.addAction(tr("Download / update dwproton"), self.download_proton)
+        self.act_webcache = m.addAction(tr("Clear in-game browser cache"), self.clear_browser_cache)
         m.addSeparator()
-        m.addAction("Add server…", self.add_server)
-        m.addAction("New server on this PC…", self.new_local_server)
-        self.act_edit_server = m.addAction("Edit this server…", self.edit_server)
-        self.act_remove_server = m.addAction("Remove this server", self.remove_server)
-        self.profile_menu = m.addMenu("Profile")
-        m.addAction("Open account page", self.open_account_page)
-        self.act_local = m.addAction("Start local server", self.toggle_local_server)
-        m.addAction("Open local server log", lambda: open_path(local_server.log_file(self._local_folder())))
+        m.addAction(tr("Add server…"), self.add_server)
+        m.addAction(tr("New server on this PC…"), self.new_local_server)
+        self.act_edit_server = m.addAction(tr("Edit this server…"), self.edit_server)
+        self.act_remove_server = m.addAction(tr("Remove this server"), self.remove_server)
+        self.profile_menu = m.addMenu(tr("Profile"))
+        m.addAction(tr("Open account page"), self.open_account_page)
+        self.act_local = m.addAction(tr("Start local server"), self.toggle_local_server)
+        m.addAction(tr("Open local server log"), lambda: open_path(local_server.log_file(self._local_folder())))
         m.addSeparator()
-        m.addAction("Open game folder", self.open_game_folder)
-        m.addAction("Open game log", lambda: open_path(paths.GAME_LOG))
-        m.addAction("Open Wine prefix", lambda: open_path(self.cfg.prefix))
-        m.addAction("Open config folder", lambda: open_path(paths.CONFIG_DIR))
+        m.addAction(tr("Open game folder"), self.open_game_folder)
+        m.addAction(tr("Open game log"), lambda: open_path(paths.GAME_LOG))
+        m.addAction(tr("Open Wine prefix"), lambda: open_path(self.cfg.prefix))
+        m.addAction(tr("Open config folder"), lambda: open_path(paths.CONFIG_DIR))
         m.addSeparator()
-        m.addAction("Settings…", lambda: self.open_settings())
+        m.addAction(tr("Settings…"), lambda: self.open_settings())
         m.aboutToShow.connect(self._update_quick_menu)
         return m
 
@@ -1861,7 +1865,7 @@ class MainWindow(QMainWindow):
         self.act_remove_server.setEnabled(idle and has_server)
         gd = self.cfg.game_dir
         self.act_restore.setEnabled(idle and bool(gd) and patch.is_applied(gd))
-        self.act_local.setText("Stop local server" if self.local.running() else "Start local server")
+        self.act_local.setText(tr("Stop local server") if self.local.running() else tr("Start local server"))
         self.profile_menu.clear()
         active = self.cfg.active_profile()
         for name in self.cfg.profiles():
@@ -1871,7 +1875,7 @@ class MainWindow(QMainWindow):
             act.setEnabled(idle)
         if self.cfg.profiles():
             self.profile_menu.addSeparator()
-        self.profile_menu.addAction("Manage profiles…", lambda: self.open_settings("Profiles"))
+        self.profile_menu.addAction(tr("Manage profiles…"), lambda: self.open_settings("Profiles"))
 
     # -- self update -------------------------------------------------------------
     def _on_update_check(self, up):
@@ -1879,7 +1883,7 @@ class MainWindow(QMainWindow):
             return  # an update is already installed and waits for the restart
         self.update_info = up
         if up:
-            self.update_btn.setText(f"⬆  Update to v{up.version}")
+            self.update_btn.setText(tr('⬆  Update to v{version}').format(version=up.version))
             self.update_btn.show()
 
     def on_update_clicked(self):
@@ -1893,38 +1897,36 @@ class MainWindow(QMainWindow):
             self.restart_launcher()
             return
         if QMessageBox.question(self, APP_NAME,
-                                f"Download and install GCLauncher v{up.version}?\n"
-                                "When it is done, a restart button appears here."
+                                tr('Download and install GCLauncher v{version}?\nWhen it is done, a restart button appears here.').format(version=up.version)
                                 ) != QMessageBox.Yes:
             return
         self.update_btn.setEnabled(False)
-        self.update_btn.setText("Downloading update…")
+        self.update_btn.setText(tr("Downloading update…"))
         run_bg(lambda: updater.apply_appimage_update(up), self._update_done, self._update_failed)
 
     def _update_done(self, path):
         self._restart_path = path
         self.update_btn.setEnabled(True)
-        self.update_btn.setText(f"↻  Restart to v{self.update_info.version}")
-        self.update_btn.setToolTip("The update is installed. Restart the launcher to use it.")
+        self.update_btn.setText(tr('↻  Restart to v{version}').format(version=self.update_info.version))
+        self.update_btn.setToolTip(tr("The update is installed. Restart the launcher to use it."))
 
     def restart_launcher(self):
         """Start the updated AppImage and close this instance."""
         if self.proc and self.proc.poll() is None:
-            QMessageBox.information(self, APP_NAME, "The game is still running. Close the game "
-                                    "first, then restart the launcher.")
+            QMessageBox.information(self, APP_NAME, tr("The game is still running. Close the game "
+                                    "first, then restart the launcher."))
             return
         try:
             updater.start_detached(self._restart_path)
         except OSError as exc:
-            QMessageBox.warning(self, APP_NAME, f"Could not restart: {exc}\n"
-                                "Please start GCLauncher again yourself.")
+            QMessageBox.warning(self, APP_NAME, tr('Could not restart: {exc}\nPlease start GCLauncher again yourself.').format(exc=exc))
             return
         QApplication.quit()
 
     def _update_failed(self, msg):
         self.update_btn.setEnabled(True)
-        self.update_btn.setText("⬆  Update")
-        QMessageBox.warning(self, APP_NAME, f"Update failed: {msg}")
+        self.update_btn.setText(tr("⬆  Update"))
+        QMessageBox.warning(self, APP_NAME, tr('Update failed: {msg}').format(msg=msg))
 
     # -- layout ----------------------------------------------------------------
     def resizeEvent(self, e):  # noqa: N802
@@ -1946,7 +1948,7 @@ class MainWindow(QMainWindow):
             pix = load_picture(own)
             if pix:
                 self.bg.set_pixmap(pix)
-                self.credit.setText("Background: your own picture")
+                self.credit.setText(tr("Background: your own picture"))
                 return
         if self.cfg.get("background_online") == "0":
             self._show_bundled()
@@ -1967,7 +1969,7 @@ class MainWindow(QMainWindow):
     def _show_bundled(self):
         self.picture = None
         self.bg.set_pixmap(load_picture(paths.BACKGROUND))
-        self.credit.setText("Background: GCLauncher")
+        self.credit.setText(tr("Background: GCLauncher"))
 
     def _show_picture(self, pic: wallpapers.Picture):
         pix = load_picture(wallpapers.path(pic))
@@ -1976,12 +1978,11 @@ class MainWindow(QMainWindow):
         self.picture = pic
         wallpapers.mark_shown(pic)
         self.bg.set_pixmap(pix)
-        self.credit.setText(f'Background: <a style="color:rgba(255,255,255,170)" href="{pic.page}">'
-                            f"Konachan #{pic.id}</a>")
+        self.credit.setText(tr('Background: <a style="color:rgba(255,255,255,170)" href="{page}">Konachan #{id}</a>').format(page=pic.page, id=pic.id))
 
     def next_background(self):
         if self.cfg.get("background") or self.cfg.get("background_online") == "0":
-            self.play_hint.setText("Changing pictures are off: Settings → General → Background.")
+            self.play_hint.setText(tr("Changing pictures are off: Settings → General → Background."))
             return
         nsfw = self._nsfw()
         pics = wallpapers.saved(nsfw)
@@ -1997,7 +1998,7 @@ class MainWindow(QMainWindow):
 
         def failed(msg):
             self.next_bg.setEnabled(True)
-            self.play_hint.setText(f"No new picture: {msg}")
+            self.play_hint.setText(tr('No new picture: {msg}').format(msg=msg))
         run_bg(lambda: wallpapers.fetch_new(nsfw), done, failed, owner=self)
 
     # -- header ----------------------------------------------------------------
@@ -2007,29 +2008,29 @@ class MainWindow(QMainWindow):
 
     def refresh_header(self):
         ver = patch.game_version(self.cfg.game_dir) if self.cfg.game_dir else ""
-        self.kicker.setText(f"◆  GAME {ver}" if ver else "◆  GAME")
+        self.kicker.setText(tr('◆  GAME {ver}').format(ver=ver) if ver else tr("◆  GAME"))
         release = next((i.title for i in self.news_items if i.source == "Server"), "")
         self.pill.setText(release)
         self.pill.setVisible(bool(release))
-        self.pill.setToolTip("Newest server release")
+        self.pill.setToolTip(tr("Newest server release"))
         srv = self.current_server()
         if self.story.quest:
-            self.headline.setText(f"Story playable up to\n“{self.story.quest}”")
-            where = f"Main story · {self.story.chapter}" if self.story.chapter else "Main story"
-            self.headsub2.setText(f"{where} · tested in the game")
+            self.headline.setText(tr('Story playable up to\n“{quest}”').format(quest=self.story.quest))
+            where = tr('Main story · {chapter}').format(chapter=self.story.chapter) if self.story.chapter else tr("Main story")
+            self.headsub2.setText(tr('{where} · tested in the game').format(where=where))
         else:
             self.headline.setText(srv.name if srv else APP_NAME)
             self.headsub2.setText("")
         if not srv:
-            self.headsub.setText("No server yet — add one with ＋ on the left.")
+            self.headsub.setText(tr("No server yet — add one with ＋ on the left."))
             return
         st = self.statuses.get(srv.name)
         if st is None:
-            self.headsub.setText(f"{srv.name} · checking…")
+            self.headsub.setText(tr('{name} · checking…').format(name=srv.name))
             return
         color = "#5fd38d" if st.online else "#ef6b6b"
-        state = st.describe() if st.online else ("server on this PC, not started" if srv.local_key
-                                                  else "offline")
+        state = st.describe() if st.online else (tr("server on this PC, not started") if srv.local_key
+                                                  else tr("offline"))
         self.headsub.setText(f'<span style="color:{color}">●</span> {srv.name} · {state}')
         self.headsub.setToolTip("" if st.online else st.describe())
 
@@ -2061,15 +2062,15 @@ class MainWindow(QMainWindow):
             self.tile_box.addWidget(tile, alignment=Qt.AlignHCenter)
             self.tiles[s.name] = tile
         n = len(servers)
-        self.server_count.setText(f"{n} saved" if n else "none yet")
+        self.server_count.setText(tr('{n} saved').format(n=n) if n else tr("none yet"))
         self.select_server(active, save=bool(active) and active != self.cfg.get("active_server"))
 
     def _tile_menu(self, name: str):
         self.select_server(name)
         m = QMenu(self)
-        m.addAction("Edit…", self.edit_server).setEnabled(self.proc is None)
-        m.addAction("Remove", self.remove_server).setEnabled(self.proc is None)
-        m.addAction("Open account page", self.open_account_page)
+        m.addAction(tr("Edit…"), self.edit_server).setEnabled(self.proc is None)
+        m.addAction(tr("Remove"), self.remove_server).setEnabled(self.proc is None)
+        m.addAction(tr("Open account page"), self.open_account_page)
         m.exec(self.cursor().pos())
 
     def select_server(self, name: str, save: bool = True):
@@ -2122,14 +2123,14 @@ class MainWindow(QMainWindow):
         srv = self.current_server()
         if not srv:
             return
-        text = f"Remove '{srv.name}'?"
+        text = tr("Remove '{name}'?").format(name=srv.name)
         if srv.local_key:
             if self.local.running() and self.local.key == srv.local_key:
-                QMessageBox.information(self, APP_NAME, "Stop this server first (☰ → Stop local server).")
+                QMessageBox.information(self, APP_NAME, tr("Stop this server first (☰ → Stop local server)."))
                 return
-            text += ("\n\nIt is a server on this PC. Its accounts and world stay in the database, "
-                     "and the shared downloads stay for the other servers.")
-        if QMessageBox.question(self, "Remove server", text) == QMessageBox.Yes:
+            text += (tr("\n\nIt is a server on this PC. Its accounts and world stay in the database, "
+                     "and the shared downloads stay for the other servers."))
+        if QMessageBox.question(self, tr("Remove server"), text) == QMessageBox.Yes:
             if srv.local_key and srv.local_key != "main":
                 local_server.remove_instance(srv.local_key)
             self.cfg.remove_server(srv.name)
@@ -2183,28 +2184,28 @@ class MainWindow(QMainWindow):
         if chosen:
             self.proton_label.setText(chosen)
         elif (installed := runner.installed_dwproton()):
-            self.proton_label.setText(f"✔ {installed.name} (automatic)")
+            self.proton_label.setText(tr('✔ {name} (automatic)').format(name=installed.name))
         else:
-            self.proton_label.setText("dwproton is downloaded on first launch")
+            self.proton_label.setText(tr("dwproton is downloaded on first launch"))
 
     def restore_game_files(self):
         gd = self.cfg.game_dir
         restored = bool(gd) and patch.restore(gd)
-        self.play_hint.setText("Original game files restored." if restored
-                               else "Nothing to restore — the game files are original.")
+        self.play_hint.setText(tr("Original game files restored.") if restored
+                               else tr("Nothing to restore — the game files are original."))
 
     def download_proton(self):
         self._set_busy(True)
-        self.play_hint.setText("Downloading dwproton…")
+        self.play_hint.setText(tr("Downloading dwproton…"))
 
         def done(path):
             self._set_busy(False)
-            self.play_hint.setText(f"dwproton ready: {Path(path).name}")
+            self.play_hint.setText(tr('dwproton ready: {name}').format(name=Path(path).name))
             self.refresh_proton_state()
 
         def failed(msg):
             self._set_busy(False)
-            self.play_hint.setText(f"dwproton download failed: {msg}")
+            self.play_hint.setText(tr('dwproton download failed: {msg}').format(msg=msg))
         run_bg(lambda: runner.ensure_dwproton(progress=self.progress.emit), done, failed, owner=self)
 
     # -- news --------------------------------------------------------------------
@@ -2225,14 +2226,15 @@ class MainWindow(QMainWindow):
             w = self.news_list.takeAt(0).widget()
             if w:
                 w.deleteLater()
-        tab = self.news_tabs.checkedButton().text() if self.news_tabs.checkedButton() else "All"
+        checked = self.news_tabs.checkedButton()
+        tab = checked.property("source") if checked else "All"
         shown = [i for i in self.news_items if tab == "All" or i.source == tab]
         if tab == "All":
             banner = {id(i) for i in self.banner.items}
             shown = [i for i in shown if id(i) not in banner] or shown
         self.news_empty.setVisible(not shown)
-        self.news_empty.setText("No news — GitHub could not be reached." if not self.news_items
-                                else "Nothing here yet.")
+        self.news_empty.setText(tr("No news — GitHub could not be reached.") if not self.news_items
+                                else tr("Nothing here yet."))
         for item in shown[:4]:
             self.news_list.addWidget(NewsRow(item))
 
@@ -2270,7 +2272,7 @@ class MainWindow(QMainWindow):
     def open_account_page(self):
         srv = self.current_server()
         if not srv:
-            self.play_hint.setText("Add a server first.")
+            self.play_hint.setText(tr("Add a server first."))
             return
         open_url(f"{srv.base_url}/account")
 
@@ -2279,7 +2281,7 @@ class MainWindow(QMainWindow):
             return
         self.cfg.switch_profile(name)
         self.cfg.save()
-        self.play_hint.setText(f"Profile: {name}")
+        self.play_hint.setText(tr('Profile: {name}').format(name=name))
         self._reload_all()
 
     def refresh_profile_state(self):
@@ -2313,16 +2315,15 @@ class MainWindow(QMainWindow):
         for w in (self.local_label, self._row_keys[self.local_label]):
             w.setVisible(show)
         if running:
-            self.local_label.setText(f'<span style="color:#5fd38d">●</span> {self._local_name(self.local.key)} '
-                                     "running")
+            self.local_label.setText(tr('<span style="color:#5fd38d">●</span> {local_name} running').format(local_name=self._local_name(self.local.key)))
         elif self.local.crashed():
             if self.local.mongo.running():  # the server is gone; its database can go too
                 run_bg(self.local.mongo.stop)
-            self.local_label.setText('<span style="color:#ef6b6b">●</span> local server stopped with '
-                                     "an error (☰ → Open local server log)")
+            self.local_label.setText(tr('<span style="color:#ef6b6b">●</span> local server stopped with '
+                                     "an error (☰ → Open local server log)"))
         else:
-            self.local_label.setText('<span style="color:#9aa0b0">●</span> local server stopped '
-                                     "(☰ → Start local server)")
+            self.local_label.setText(tr('<span style="color:#9aa0b0">●</span> local server stopped '
+                                     "(☰ → Start local server)"))
 
     def toggle_local_server(self):
         if self.local.running():
@@ -2332,7 +2333,7 @@ class MainWindow(QMainWindow):
 
     def start_local_server(self, key: str = "", quiet: bool = False):
         if self.proc:
-            QMessageBox.information(self, APP_NAME, "Close the game first.")
+            QMessageBox.information(self, APP_NAME, tr("Close the game first."))
             return
         key = key or self._local_key()
         if self.local.running():
@@ -2340,7 +2341,7 @@ class MainWindow(QMainWindow):
                 return
             # Only one server on this PC runs at a time: stop the other one first.
             other = self._local_name(self.local.key)
-            self.play_hint.setText(f"Stopping {other}…")
+            self.play_hint.setText(tr('Stopping {other}…').format(other=other))
             self.play.setEnabled(False)
             run_bg(self.local.stop, lambda _r: self.start_local_server(key, quiet), owner=self)
             return
@@ -2351,12 +2352,12 @@ class MainWindow(QMainWindow):
         def checked(issues):
             if issues:
                 if quiet:
-                    self.play_hint.setText("Local server not started: " + issues[0])
+                    self.play_hint.setText(tr("Local server not started: ") + issues[0])
                     return
                 box = QMessageBox(QMessageBox.Warning, APP_NAME,
-                                  "The local server cannot start yet:\n\n• " + "\n• ".join(issues),
+                                  tr("The local server cannot start yet:\n\n• ") + "\n• ".join(issues),
                                   parent=self)
-                settings = box.addButton("Open settings", QMessageBox.AcceptRole)
+                settings = box.addButton(tr("Open settings"), QMessageBox.AcceptRole)
                 box.addButton(QMessageBox.Close)
                 box.exec()
                 if box.clickedButton() is settings:
@@ -2365,11 +2366,11 @@ class MainWindow(QMainWindow):
             try:
                 self.local.start(folder, java, mirror, key)
             except local_server.LocalServerError as e:
-                self.play_hint.setText(f"Local server: {e}")
+                self.play_hint.setText(tr('Local server: {e}').format(e=e))
                 return
             self._use_local_server(key)
-            self.play_hint.setText("Local server starting… the first start takes a minute. "
-                                   "Start Game turns on once it answers.")
+            self.play_hint.setText(tr("Local server starting… the first start takes a minute. "
+                                   "Start Game turns on once it answers."))
             self.refresh_local_state()
         run_bg(lambda: local_server.problems(folder, java), checked, owner=self)
 
@@ -2377,9 +2378,9 @@ class MainWindow(QMainWindow):
         """Select the entry of local server `key`, adding it the first time."""
         local = next((s for s in self.cfg.servers() if s.local_key == key), None)
         if not local:
-            name, n = "This PC", 2
+            name, n = tr("This PC"), 2
             while self.cfg.server(name):
-                name, n = f"This PC {n}", n + 1
+                name, n = tr('This PC {n}').format(n=n), n + 1
             local = Server(name, "127.0.0.1", local_server.DISPATCH_PORT, key)
             self.cfg.save_server(local)
         self.cfg.set("active_server", local.name)
@@ -2406,24 +2407,24 @@ class MainWindow(QMainWindow):
         try:
             key = local_server.create_instance(self._local_base(), name) if has_main else "main"
         except (OSError, local_server.LocalServerError) as e:
-            QMessageBox.warning(self, APP_NAME, f"Could not create the server: {e}")
+            QMessageBox.warning(self, APP_NAME, tr('Could not create the server: {e}').format(e=e))
             return
         self.cfg.save_server(Server(name, "127.0.0.1", local_server.DISPATCH_PORT, key))
         self.cfg.set("active_server", name)
         self.cfg.save()
         self.reload_servers(select=name)
         self.refresh_status()
-        self.play_hint.setText(f"{name} is ready. Press Start server to run it.")
+        self.play_hint.setText(tr('{name} is ready. Press Start server to run it.').format(name=name))
 
     def stop_local_server(self):
         if self.proc:
-            QMessageBox.information(self, APP_NAME, "Close the game before stopping the local server.")
+            QMessageBox.information(self, APP_NAME, tr("Close the game before stopping the local server."))
             return
-        self.play_hint.setText("Stopping the local server…")
+        self.play_hint.setText(tr("Stopping the local server…"))
         local = self.local
 
         def done(_):
-            self.play_hint.setText("Local server stopped.")
+            self.play_hint.setText(tr("Local server stopped."))
             self.refresh_local_state()
             self.refresh_status()
             self.update_play_state()
@@ -2432,16 +2433,16 @@ class MainWindow(QMainWindow):
     def clear_browser_cache(self):
         gd = self.cfg.game_dir
         if not gd:
-            self.play_hint.setText("Set the game folder first.")
+            self.play_hint.setText(tr("Set the game folder first."))
             return
         browser_proxy.clear_browser_cache(gd)
-        self.play_hint.setText("In-game browser cache cleared. Pages load fresh on the next start.")
+        self.play_hint.setText(tr("In-game browser cache cleared. Pages load fresh on the next start."))
 
     def recover_crashed_session(self):
         gd = self.cfg.game_dir
         if gd and patch.is_applied(gd):
             patch.restore(gd)
-            self.play_hint.setText("Restored original files from an interrupted session.")
+            self.play_hint.setText(tr("Restored original files from an interrupted session."))
         # A crash can leave the in-game browser pointed at a proxy that no longer runs.
         prefix = self.cfg.prefix
         if not browser_proxy.wine_running(prefix):
@@ -2452,7 +2453,7 @@ class MainWindow(QMainWindow):
 
     # -- patch -------------------------------------------------------------------
     def load_patch(self, online: bool):
-        self.patch_label.setText("checking…")
+        self.patch_label.setText(tr("checking…"))
         if self.cfg.get("patch_source") == "file":
             try:
                 self._patch_ready(patch.custom_patch(Path(self.cfg.get("patch_file")).expanduser()))
@@ -2473,15 +2474,15 @@ class MainWindow(QMainWindow):
     def _patch_ready(self, info: patch.PatchInfo | None):
         self.patch_info = info
         if info:
-            check = "✔ verified" if info.source == "release" else "⚠ unverified custom file"
+            check = tr("✔ verified") if info.source == "release" else tr("⚠ unverified custom file")
             self.patch_label.setText(f"{info.short()}  {check}")
         else:
-            self.patch_label.setText("none available")
+            self.patch_label.setText(tr("none available"))
         self.update_play_state()
 
     def _patch_failed(self, msg: str):
         self.patch_info = None
-        hint = " — build ext.dll (docs/build-patch.md) and set it under Settings → Patch"
+        hint = tr(" — build ext.dll (docs/build-patch.md) and set it under Settings → Patch")
         self.patch_label.setText(f"✘ {msg}{hint if self.cfg.get('patch_source') == 'release' else ''}")
         self.update_play_state()
 
@@ -2492,36 +2493,36 @@ class MainWindow(QMainWindow):
             return
         self._launch_action = None
         if not self.current_server():
-            self.play.setText("Add server")
+            self.play.setText(tr("Add server"))
             self._launch_action = self.add_server
             self.play.setEnabled(True)
         elif not patch.find_game_exe(self.cfg.game_dir):
-            self.play.setText("Set game folder")
+            self.play.setText(tr("Set game folder"))
             self._launch_action = lambda: self.open_settings("Game")
             self.play.setEnabled(True)
         elif self.current_server().local_key and not (
                 self.local.running() and self.local.key == self.current_server().local_key):
-            self.play.setText("Start server")
+            self.play.setText(tr("Start server"))
             self._launch_action = lambda: self.start_local_server(self.current_server().local_key)
             self.play.setEnabled(True)
-            if self.play_hint.text() == OFFLINE_HINT:
+            if self.play_hint.text() == tr(OFFLINE_HINT):
                 self.play_hint.setText("")
         elif self.server_online is False:
             # The game would only end at a connection error; the status check runs every 10 s
             # and turns the button back on once the server answers.
-            self.play.setText("Server offline")
+            self.play.setText(tr("Server offline"))
             self.play.setEnabled(False)
-            self.play_hint.setText(OFFLINE_HINT)
+            self.play_hint.setText(tr(OFFLINE_HINT))
         else:
-            self.play.setText("Start Game")
+            self.play.setText(tr("Start Game"))
             ok = bool(self.patch_info) and bool(runner.umu_run())
             self.play.setEnabled(ok)
             if not runner.umu_run():
-                self.play_hint.setText("umu-run not found — install umu-launcher")
+                self.play_hint.setText(tr("umu-run not found — install umu-launcher"))
             elif not self.patch_info:
-                self.play_hint.setText("Waiting for the client patch…")
-            elif self.play_hint.text() in ("Waiting for the client patch…", OFFLINE_HINT,
-                                           "umu-run not found — install umu-launcher"):
+                self.play_hint.setText(tr("Waiting for the client patch…"))
+            elif self.play_hint.text() in (tr("Waiting for the client patch…"), tr(OFFLINE_HINT),
+                                           tr("umu-run not found — install umu-launcher")):
                 self.play_hint.setText("")
 
     def on_launch_clicked(self):
@@ -2539,7 +2540,7 @@ class MainWindow(QMainWindow):
         if not (srv and gd and exe and self.patch_info) or self.server_online is False:
             return
         self.play.setEnabled(False)
-        self.play.setText("Starting…")
+        self.play.setText(tr("Starting…"))
         self._set_busy(True)
         # Resolve Proton (may download dwproton on first run) off the GUI thread.
         chosen = self.cfg.get("proton")
@@ -2559,10 +2560,10 @@ class MainWindow(QMainWindow):
             return ""
         except browser_proxy.ProxyError as e:
             browser_proxy.log(f"not started: {e}")
-            return f" · account pages: {e}"
+            return tr(' · account pages: {e}').format(e=e)
         except Exception as e:  # noqa: BLE001 - the game still runs without it
             browser_proxy.log(f"not started: {e!r}")
-            return " · account pages not redirected (see browser-proxy.log)"
+            return tr(" · account pages not redirected (see browser-proxy.log)")
 
     def _stop_browser_redirect(self):
         session, self.browser_session = self.browser_session, None
@@ -2581,8 +2582,8 @@ class MainWindow(QMainWindow):
             self._launch_failed(str(e))
             return
         self._set_busy(False)
-        self.play.setText("Running")
-        self.play_hint.setText(f"Connected to {srv.name} · log: {paths.GAME_LOG}{note}")
+        self.play.setText(tr("Running"))
+        self.play_hint.setText(tr('Connected to {name} · log: {GAME_LOG}{note}').format(name=srv.name, GAME_LOG=paths.GAME_LOG, note=note))
         self.proc_timer.start()
 
     def _launch_failed(self, msg: str):
@@ -2598,13 +2599,13 @@ class MainWindow(QMainWindow):
             self._set_busy(False)
             restored = patch.restore(self.cfg.game_dir) if self.cfg.game_dir else False
             self._stop_browser_redirect()
-            self.play_hint.setText(f"Game exited (code {code})" + (" · original files restored" if restored else ""))
+            self.play_hint.setText(tr('Game exited (code {code})').format(code=code) + (tr(" · original files restored") if restored else ""))
             self.update_play_state()
 
     # -- settings ------------------------------------------------------------------
     def open_settings(self, page: str = "General"):
         if self.proc:
-            QMessageBox.information(self, APP_NAME, "Close the game before changing settings.")
+            QMessageBox.information(self, APP_NAME, tr("Close the game before changing settings."))
             return
         dlg = SettingsDialog(self, self.cfg, page)
         self.dimmer.raise_()
@@ -2617,9 +2618,28 @@ class MainWindow(QMainWindow):
             dlg.deleteLater()
         # Reload from disk so raw config.ini edits take effect, then refresh the UI.
         old_bg = (self.cfg.get("background"), self.cfg.get("background_online"), self.cfg.get("background_nsfw"))
+        old_language = self.cfg.get("language")
         self.cfg = Config()
+        if self.cfg.get("language") != old_language:
+            self._language_changed()
         new_bg = (self.cfg.get("background"), self.cfg.get("background_online"), self.cfg.get("background_nsfw"))
         self._reload_all(background=old_bg != new_bg)
+
+    def _language_changed(self):
+        """A new language needs a new window: offer to restart the launcher now."""
+        before = i18n.current()
+        lang = i18n.set_language(self.cfg.get("language"))  # so the question is in it already
+        name = i18n.LANGUAGES.get(lang, lang)
+        note = tr("The local server stops and starts again with the launcher.") if self.local.running() else ""
+        ask = QMessageBox.question(self, APP_NAME, tr("Restart the launcher now to switch to {language}?")
+                                   .format(language=name) + (f"\n\n{note}" if note else ""))
+        if ask != QMessageBox.Yes:
+            i18n.set_language(before)  # this window stays in one language
+            self.play_hint.setText(tr("The new language is used from the next start."))
+            return
+        # main() starts the new launcher once this one has closed (and stopped the local server).
+        self.relaunch_after_quit = True
+        self.close()
 
     def _reload_all(self, background: bool = True):
         accent = self.cfg.get("accent")
@@ -2638,12 +2658,12 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, e):  # noqa: N802
         if self.proc and self.proc.poll() is None:
-            QMessageBox.information(self, APP_NAME, "The game is still running. Close the game first, "
-                                    "so the launcher can restore the original files.")
+            QMessageBox.information(self, APP_NAME, tr("The game is still running. Close the game first, "
+                                    "so the launcher can restore the original files."))
             e.ignore()
             return
         if self.local.running():
-            self.play_hint.setText("Stopping the local server…")
+            self.play_hint.setText(tr("Stopping the local server…"))
             QApplication.setOverrideCursor(Qt.WaitCursor)
             QApplication.processEvents()
             try:
@@ -2651,6 +2671,61 @@ class MainWindow(QMainWindow):
             finally:
                 QApplication.restoreOverrideCursor()
         super().closeEvent(e)
+
+
+class LanguageDialog(QDialog):
+    """First start: pick the launcher's language; the system's language is selected already."""
+
+    def __init__(self, preselect: str):
+        super().__init__()
+        self.setWindowTitle(APP_NAME)
+        self.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        panel = QFrame(objectName="panel")
+        outer.addWidget(panel)
+        v = QVBoxLayout(panel)
+        v.setContentsMargins(28, 22, 28, 22)
+        v.setSpacing(12)
+        top = QHBoxLayout()
+        if paths.ICON.is_file():
+            logo = QLabel()
+            logo.setPixmap(QIcon(str(paths.ICON)).pixmap(40, 40))
+            top.addWidget(logo)
+        self.title = QLabel(objectName="paneltitle")
+        top.addWidget(self.title, 1)
+        v.addLayout(top)
+        self.list = QListWidget(objectName="serverlist")
+        for code, name in i18n.LANGUAGES.items():
+            item = QListWidgetItem(name)
+            item.setData(Qt.UserRole, code)
+            item.setSizeHint(QSize(0, 34))
+            self.list.addItem(item)
+            if code == preselect:
+                self.list.setCurrentItem(item)
+        self.list.currentItemChanged.connect(lambda *_: self._retitle())
+        self.list.itemDoubleClicked.connect(lambda _i: self.accept())
+        v.addWidget(self.list, 1)
+        row = QHBoxLayout()
+        row.addStretch()
+        self.ok = QPushButton(objectName="primary")
+        self.ok.setDefault(True)
+        self.ok.clicked.connect(self.accept)
+        row.addWidget(self.ok)
+        v.addLayout(row)
+        self.resize(420, 640)
+        self._retitle()
+
+    def code(self) -> str:
+        item = self.list.currentItem()
+        return item.data(Qt.UserRole) if item else "en"
+
+    def _retitle(self):
+        # Shown in the highlighted language, so everyone finds their own.
+        i18n.set_language(self.code())
+        self.title.setText(tr("Language"))
+        self.ok.setText(tr("Confirm"))
 
 
 def _dark_palette() -> QPalette:
@@ -2682,6 +2757,19 @@ def main() -> int:
     cfg = Config()
     app.setProperty("accent", cfg.get("accent"))
     app.setStyleSheet(build_style(cfg.get("accent")))
+    if cfg.get("setup_done") != "1" and cfg.get("language") in ("", "auto"):
+        # First start: ask for the language before anything else is shown.
+        dlg = LanguageDialog(i18n.system_language())
+        if dlg.exec():
+            cfg.set("language", dlg.code())
+            cfg.save()
+    i18n.set_language(cfg.get("language"))
     win = MainWindow(cfg)
     win.show()
-    return app.exec()
+    code = app.exec()
+    if getattr(win, "relaunch_after_quit", False):
+        try:
+            updater.relaunch()
+        except OSError:
+            pass
+    return code

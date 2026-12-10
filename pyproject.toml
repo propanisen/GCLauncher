@@ -21,4 +21,4 @@ gclauncher = "gclauncher.ui:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["gclauncher"]
-artifacts = ["gclauncher/assets/*.png", "gclauncher/assets/*.svg"]
+artifacts = ["gclauncher/assets/*.png", "gclauncher/assets/*.svg", "gclauncher/locales/*.json"]

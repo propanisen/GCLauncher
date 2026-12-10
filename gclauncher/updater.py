@@ -151,6 +151,20 @@ def apply_appimage_update(up: Update) -> Path:
 _APPIMAGE_ENV = ("APPDIR", "APPIMAGE", "ARGV0", "OWD", "PYTHONHOME", "PYTHONPATH")
 
 
+def relaunch() -> None:
+    """Start this launcher again as a new process (the AppImage, the exe or the Python module)."""
+    import subprocess
+    import sys
+
+    app = running_appimage()
+    if app:
+        start_detached(app)
+        return
+    cmd = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, "-m", "gclauncher"]
+    subprocess.Popen(cmd, start_new_session=True, close_fds=True, stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 def start_detached(appimage: Path) -> None:
     """Start the (updated) AppImage as a new, independent process."""
     import subprocess

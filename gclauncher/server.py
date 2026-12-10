@@ -7,6 +7,7 @@ import time
 import urllib.request
 from dataclasses import dataclass
 
+from .i18n import tr
 from .config import Server
 
 
@@ -21,12 +22,12 @@ class Status:
 
     def describe(self) -> str:
         if not self.online:
-            return f"offline ({self.error})" if self.error else "offline"
-        parts = [f"online · {self.latency_ms} ms"]
+            return tr("offline ({error})").format(error=self.error) if self.error else tr("offline")
+        parts = [tr("online · {ms} ms").format(ms=self.latency_ms)]
         if self.version:
-            parts.append(f"game {self.version}")
+            parts.append(tr("game {version}").format(version=self.version))
         cap = "∞" if self.max_players < 0 else str(self.max_players)
-        parts.append(f"{self.players}/{cap} players")
+        parts.append(tr("{players}/{cap} players").format(players=self.players, cap=cap))
         return " · ".join(parts)
 
 

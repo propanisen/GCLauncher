@@ -21,10 +21,11 @@ from PySide6.QtWidgets import (
 
 from . import APP_NAME, exe_icon, java_runtime, local_server, mongodb, paths, patch, server
 from .config import Config, Server
+from .i18n import N_, tr
 from .ui import (ANDROID_MIRROR_GUIDE, INK, ProgressRow, accent_colors, game_state_text, run_bg,
                  svg_icon)
 
-LOCAL_NAME = "This PC"
+LOCAL_NAME = N_("This PC")
 GAME_VERSION = "7.2.0"
 
 WELCOME, GAME, CHOICE, REMOTE, LOCAL, ANDROID, PATCH, DONE = range(8)
@@ -41,8 +42,8 @@ class LocalDownloads(QWidget):
     tick = Signal(str, object, str)  # download key, fraction (or None), detail
     note = Signal(str)
 
-    WAITING = {"server": "waiting · about 90 MB", "resources": "waiting · about 500 MB, 3 GB on disk",
-               "mongodb": "waiting · about 110 MB", "java": "waiting · about 50 MB"}
+    WAITING = {"server": N_("waiting · about 90 MB"), "resources": N_("waiting · about 500 MB, 3 GB on disk"),
+               "mongodb": N_("waiting · about 110 MB"), "java": N_("waiting · about 50 MB")}
 
     def __init__(self, cfg: Config, parent=None):
         super().__init__(parent)
@@ -53,15 +54,15 @@ class LocalDownloads(QWidget):
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(9)
         self.rows = {
-            "server": ProgressRow("Grasscutter server"),
-            "resources": ProgressRow("Resource pack"),
-            "mongodb": ProgressRow("MongoDB 8.0"),
-            "java": ProgressRow("Java 21"),
+            "server": ProgressRow(tr("Grasscutter server")),
+            "resources": ProgressRow(tr("Resource pack")),
+            "mongodb": ProgressRow(tr("MongoDB 8.0")),
+            "java": ProgressRow(tr("Java 21")),
         }
         for row in self.rows.values():
             v.addWidget(row)
         line = QHBoxLayout()
-        self.button = QPushButton("Download everything", objectName="primary")
+        self.button = QPushButton(tr("Download everything"), objectName="primary")
         self.button.clicked.connect(self.download)
         line.addWidget(self.button)
         self.state = QLabel("", objectName="muted")
@@ -83,25 +84,25 @@ class LocalDownloads(QWidget):
         mongo = mongodb.answers() or bool(mongodb.mongod_path())
         return {
             "server": jar.name if jar else "",
-            "resources": "in place" if jar and local_server.has_resources(folder) else "",
-            "mongodb": (mongodb.installed_version() or "running") if mongo else "",
-            "java": (java_runtime.installed_version() or "found on this system") if java_ok else "",
+            "resources": tr("in place") if jar and local_server.has_resources(folder) else "",
+            "mongodb": (mongodb.installed_version() or tr("running")) if mongo else "",
+            "java": (java_runtime.installed_version() or tr("found on this system")) if java_ok else "",
         }
 
     def check(self):
         if self.busy:
             return
-        self.state.setText("Checking…")
+        self.state.setText(tr("Checking…"))
 
         def show(state: dict[str, str]):
             for key, have in state.items():
                 if have:
                     self.rows[key].done(have)
                 else:
-                    self.rows[key].waiting(self.WAITING[key])
+                    self.rows[key].waiting(tr(self.WAITING[key]))
             self.ready = all(state.values())
             self.button.setVisible(not self.ready)
-            self.state.setText("✔ Everything is here." if self.ready else "")
+            self.state.setText(tr("✔ Everything is here.") if self.ready else "")
             self.changed.emit()
         run_bg(self.status, show, owner=self)
 
@@ -123,12 +124,12 @@ class LocalDownloads(QWidget):
             for key, step in steps:
                 if state[key]:
                     continue
-                self.tick.emit(key, None, "Starting…")
+                self.tick.emit(key, None, tr("Starting…"))
                 try:
                     step(tick_for(key))
                 except Exception as e:
                     raise RuntimeError(f"{key}: {e}") from e
-                self.tick.emit(key, 1.0, "✔ done")
+                self.tick.emit(key, 1.0, tr("✔ done"))
             return True
 
         def done(_):
@@ -140,8 +141,7 @@ class LocalDownloads(QWidget):
             key, _, text = msg.partition(": ")
             if key in self.rows:
                 self.rows[key].failed(text)
-            self.state.setText(f'<span style="color:#ef6b6b">✘ {msg}</span><br>Press the button '
-                               "again to retry.")
+            self.state.setText(tr('<span style="color:#ef6b6b">✘ {msg}</span><br>Press the button again to retry.').format(msg=msg))
             self.changed.emit()
         self._set_busy(True)
         self.state.setText("")
@@ -171,7 +171,7 @@ class NewLocalServer(QDialog):
         v.setContentsMargins(28, 20, 20, 22)
         v.setSpacing(10)
         top = QHBoxLayout()
-        top.addWidget(QLabel("New server on this PC", objectName="paneltitle"))
+        top.addWidget(QLabel(tr("New server on this PC"), objectName="paneltitle"))
         top.addStretch()
         close = QToolButton(objectName="close")
         close.setIcon(svg_icon("close", INK))
@@ -181,21 +181,21 @@ class NewLocalServer(QDialog):
         top.addWidget(close)
         v.addLayout(top)
         self.first = not any(s.local_key == "main" for s in cfg.servers())
-        info = QLabel("A Grasscutter server that runs on this PC. One of them runs at a time; "
-                      "starting another stops the running one first.", objectName="muted")
+        info = QLabel(tr("A Grasscutter server that runs on this PC. One of them runs at a time; "
+                      "starting another stops the running one first."), objectName="muted")
         info.setWordWrap(True)
         v.addWidget(info)
-        v.addWidget(QLabel("Name", objectName="section"))
+        v.addWidget(QLabel(tr("Name"), objectName="section"))
         self.name = QLineEdit(self._free_name())
         self.name.textChanged.connect(lambda _t: self._update())
         v.addWidget(self.name)
-        v.addWidget(QLabel("Its own", objectName="section"))
+        v.addWidget(QLabel(tr("Its own"), objectName="section"))
         self.own = QLabel("", objectName="muted")
         self.own.setWordWrap(True)
         self.own.setTextFormat(Qt.RichText)
         self.own.setTextInteractionFlags(Qt.TextSelectableByMouse)
         v.addWidget(self.own)
-        v.addWidget(QLabel("Shared by all servers on this PC (downloaded once)", objectName="section"))
+        v.addWidget(QLabel(tr("Shared by all servers on this PC (downloaded once)"), objectName="section"))
         self.downloads = LocalDownloads(cfg, self)
         self.downloads.changed.connect(self._update)
         v.addWidget(self.downloads)
@@ -204,10 +204,10 @@ class NewLocalServer(QDialog):
         nav.addStretch()
         self.why = QLabel("", objectName="warn")
         nav.addWidget(self.why)
-        cancel = QPushButton("Cancel")
+        cancel = QPushButton(tr("Cancel"))
         cancel.clicked.connect(self.reject)
         nav.addWidget(cancel)
-        self.ok = QPushButton("Create", objectName="primary")
+        self.ok = QPushButton(tr("Create"), objectName="primary")
         self.ok.clicked.connect(self.accept)
         nav.addWidget(self.ok)
         v.addLayout(nav)
@@ -215,9 +215,9 @@ class NewLocalServer(QDialog):
         self._update()
 
     def _free_name(self) -> str:
-        name, n = LOCAL_NAME, 2
+        name, n = tr(LOCAL_NAME), 2
         while name in self.taken:
-            name, n = f"{LOCAL_NAME} {n}", n + 1
+            name, n = f"{tr(LOCAL_NAME)} {n}", n + 1
         return name
 
     def value(self) -> str:
@@ -232,25 +232,22 @@ class NewLocalServer(QDialog):
             folder = local_server.INSTANCES / key
         home = str(Path.home())
         where = str(folder).replace(home, "~", 1) if str(folder).startswith(home) else str(folder)
-        settings = ("<b>config.json</b> — the server's settings" if self.first else
-                    "<b>config.json</b> — its own settings, copied from the first server on this PC")
-        return ("<b>Accounts, characters and world</b> — in its own database "
-                f"<code>{local_server.database_name(key)}</code> in MongoDB<br>"
-                f"{settings}<br>"
-                f"<b>Folder</b> — <code>{where}</code> (logs, settings"
-                + (", and the shared files below)" if self.first else "; about 100 KB)"))
+        settings = (tr("<b>config.json</b> — the server's settings") if self.first else
+                    tr("<b>config.json</b> — its own settings, copied from the first server on this PC"))
+        return (tr('<b>Accounts, characters and world</b> — in its own database <code>{database_name}</code> in MongoDB<br>{settings}<br><b>Folder</b> — <code>{where}</code> (logs, settings').format(database_name=local_server.database_name(key), settings=settings, where=where)
+                + (tr(", and the shared files below)") if self.first else tr("; about 100 KB)")))
 
     def _update(self):
         self.own.setText(self._own_text())
         why = ""
         if not self.value():
-            why = "Enter a name"
+            why = tr("Enter a name")
         elif self.value() in self.taken:
-            why = "A server with this name exists"
+            why = tr("A server with this name exists")
         elif self.downloads.busy:
-            why = "Wait for the downloads to finish"
+            why = tr("Wait for the downloads to finish")
         elif not self.downloads.ready:
-            why = "Download the shared files first"
+            why = tr("Download the shared files first")
         self.why.setText(why)
         self.ok.setEnabled(not why)
 
@@ -264,8 +261,8 @@ class NewLocalServer(QDialog):
             self.resize(640, self.sizeHint().height())
             self.move(p.geometry().center() - self.rect().center())
         super().showEvent(e)
-TITLES = {WELCOME: "Welcome", GAME: "Game folder", CHOICE: "Server", REMOTE: "Server address",
-          LOCAL: "Server on this PC", ANDROID: "Android data", PATCH: "Client patch", DONE: "Done"}
+TITLES = {WELCOME: N_("Welcome"), GAME: N_("Game folder"), CHOICE: N_("Server"), REMOTE: N_("Server address"),
+          LOCAL: N_("Server on this PC"), ANDROID: N_("Android data"), PATCH: N_("Client patch"), DONE: N_("Done")}
 
 
 class SetupWizard(QDialog):
@@ -298,7 +295,7 @@ class SetupWizard(QDialog):
             logo = QLabel()
             logo.setPixmap(QPixmap(str(paths.ICON)).scaled(34, 34, Qt.KeepAspectRatio, Qt.SmoothTransformation))
             brand.addWidget(logo)
-        brand.addWidget(QLabel(f"{APP_NAME}\nsetup", objectName="brand"))
+        brand.addWidget(QLabel(tr('{APP_NAME}\nsetup').format(APP_NAME=APP_NAME), objectName="brand"))
         brand.addStretch()
         self.steps_box.addLayout(brand)
         self.steps_box.addSpacing(18)
@@ -339,14 +336,14 @@ class SetupWizard(QDialog):
         right.addWidget(self.stack, 1)
 
         nav = QHBoxLayout()
-        self.back_btn = QPushButton("Back")
+        self.back_btn = QPushButton(tr("Back"))
         self.back_btn.clicked.connect(self._back)
         nav.addWidget(self.back_btn)
         nav.addStretch()
         self.why = QLabel("", objectName="warn")
         nav.addWidget(self.why)
         nav.addSpacing(10)
-        self.next_btn = QPushButton("Next", objectName="primary")
+        self.next_btn = QPushButton(tr("Next"), objectName="primary")
         self.next_btn.setDefault(True)
         self.next_btn.clicked.connect(self._next)
         nav.addWidget(self.next_btn)
@@ -396,7 +393,7 @@ class SetupWizard(QDialog):
                 continue
             dot.show()
             text.show()
-            text.setText(TITLES[flow[i]])
+            text.setText(tr(TITLES[flow[i]]))
             if i < pos:
                 dot.setText("✓")
                 dot.setStyleSheet("background:#3fb37a; color:#0d2a1b; border-radius:13px; font-weight:800;")
@@ -413,10 +410,10 @@ class SetupWizard(QDialog):
 
     def _go(self, index: int):
         self.stack.setCurrentIndex(index)
-        self.title.setText(TITLES[index])
+        self.title.setText(tr(TITLES[index]))
         self._paint_steps(index)
         self.back_btn.setVisible(bool(self._history))
-        self.next_btn.setText("Finish" if index == DONE else "Next")
+        self.next_btn.setText(tr("Finish") if index == DONE else tr("Next"))
         enter = {GAME: self._enter_game, LOCAL: self._enter_local, ANDROID: self._android_changed,
                  DONE: self._enter_done}.get(index)
         if enter:
@@ -446,35 +443,35 @@ class SetupWizard(QDialog):
         """Why Next is off on the current page ("" = it is on)."""
         i = self.stack.currentIndex()
         if self._busy:
-            return "Wait for the downloads to finish"
+            return tr("Wait for the downloads to finish")
         if i == GAME:
             gd = self._game_dir()
             if not patch.find_game_exe(gd):
-                return "Pick the game folder first"
+                return tr("Pick the game folder first")
             ver = patch.game_version(gd)
             if ver and ver != GAME_VERSION:
-                return f"This is version {ver}; the server needs {GAME_VERSION}"
+                return tr('This is version {ver}; the server needs {GAME_VERSION}').format(ver=ver, GAME_VERSION=GAME_VERSION)
         elif i == CHOICE:
             if not (self.use_local.isChecked() or self.use_remote.isChecked()):
-                return "Choose one of the two"
+                return tr("Choose one of the two")
         elif i == REMOTE:
             if not self.srv_host.text().strip():
-                return "Enter the server's address"
+                return tr("Enter the server's address")
         elif i == LOCAL:
             if not self.downloads.ready:
-                return "Next turns on when all four are there"
+                return tr("Next turns on when all four are there")
         elif i == ANDROID:
             if self.android_folder.isChecked():
                 folder = self._android_dir()
                 if not folder:
-                    return "Choose the folder"
+                    return tr("Choose the folder")
                 if not folder.is_dir():
-                    return "That folder does not exist"
+                    return tr("That folder does not exist")
         elif i == PATCH:
             if self.patch_file_btn.isChecked():
                 f = Path(self.patch_file.text().strip()).expanduser()
                 if not self.patch_file.text().strip() or not f.is_file():
-                    return "Choose your ext.dll"
+                    return tr("Choose your ext.dll")
         return ""
 
     def _update_next(self):
@@ -488,22 +485,20 @@ class SetupWizard(QDialog):
     # -- pages -----------------------------------------------------------------------------
     def _page_welcome(self) -> QWidget:
         w, v = self._page()
-        self._text(v, f"<b>Welcome to {APP_NAME}!</b>")
-        self._text(v, "This assistant sets up everything in a few steps:<br><br>"
+        self._text(v, tr('<b>Welcome to {APP_NAME}!</b>').format(APP_NAME=APP_NAME))
+        self._text(v, tr("This assistant sets up everything in a few steps:<br><br>"
                       "1. find your game folder<br>"
                       "2. choose a server: one you already have, or one on this PC<br>"
                       "3. if you also play on Android: the folder with the phone game data<br>"
                       "4. get the client patch<br><br>"
                       "Everything is saved, and you can change it later under ⚙ Settings or run "
-                      "this assistant again from Settings → General.")
+                      "this assistant again from Settings → General."))
         v.addStretch()
         return w
 
     def _page_game(self) -> QWidget:
         w, v = self._page()
-        self._text(v, "Where is the game? The launcher searches the usual places; pick the right "
-                      f"one or choose the folder yourself. It is the folder that contains "
-                      f"<b>GenshinImpact.exe</b>, version <b>{GAME_VERSION}</b>.")
+        self._text(v, tr('Where is the game? The launcher searches the usual places; pick the right one or choose the folder yourself. It is the folder that contains <b>GenshinImpact.exe</b>, version <b>{GAME_VERSION}</b>.').format(GAME_VERSION=GAME_VERSION))
         self.game_list = QListWidget(objectName="serverlist")
         self.game_list.setIconSize(QSize(28, 28))
         self.game_list.currentItemChanged.connect(
@@ -511,13 +506,13 @@ class SetupWizard(QDialog):
         v.addWidget(self.game_list, 1)
         row = QHBoxLayout()
         self.game_dir = QLineEdit()
-        self.game_dir.setPlaceholderText("Game folder")
+        self.game_dir.setPlaceholderText(tr("Game folder"))
         self.game_dir.textChanged.connect(self._game_changed)
         row.addWidget(self.game_dir, 1)
-        browse = QPushButton("Browse")
+        browse = QPushButton(tr("Browse"))
         browse.clicked.connect(self._browse_game)
         row.addWidget(browse)
-        self.search_btn = QPushButton("Search again")
+        self.search_btn = QPushButton(tr("Search again"))
         self.search_btn.clicked.connect(self._search_game)
         row.addWidget(self.search_btn)
         v.addLayout(row)
@@ -526,13 +521,13 @@ class SetupWizard(QDialog):
 
     def _page_choice(self) -> QWidget:
         w, v = self._page()
-        self._text(v, "Which server do you want to play on?")
-        self.use_remote = self._choice("I have a server: enter its address\n"
+        self._text(v, tr("Which server do you want to play on?"))
+        self.use_remote = self._choice(tr("I have a server: enter its address\n"
                                        "For a server on another computer in your network or online, "
-                                       "e.g. a home server.")
-        self.use_local = self._choice("Set up a server on this PC\n"
+                                       "e.g. a home server."))
+        self.use_local = self._choice(tr("Set up a server on this PC\n"
                                       "The launcher downloads and runs it for you. For playing without "
-                                      "a second computer; needs about 4 GB of disk space.")
+                                      "a second computer; needs about 4 GB of disk space."))
         group = QButtonGroup(w)
         group.setExclusive(True)
         for b in (self.use_remote, self.use_local):
@@ -544,22 +539,22 @@ class SetupWizard(QDialog):
 
     def _page_remote(self) -> QWidget:
         w, v = self._page()
-        self._text(v, "Enter your server's address. Grasscutter's port is <b>8088</b> unless you "
-                      "changed it.")
+        self._text(v, tr("Enter your server's address. Grasscutter's port is <b>8088</b> unless you "
+                      "changed it."))
         grid = QVBoxLayout()
-        self.srv_name = QLineEdit("My server")
+        self.srv_name = QLineEdit(tr("My server"))
         self.srv_host = QLineEdit()
-        self.srv_host.setPlaceholderText("IP or host name, e.g. 192.168.1.30")
+        self.srv_host.setPlaceholderText(tr("IP or host name, e.g. 192.168.1.30"))
         self.srv_host.textChanged.connect(lambda _t: self._update_next())
         self.srv_port = QSpinBox()
         self.srv_port.setRange(1, 65535)
         self.srv_port.setValue(8088)
-        for label, widget in (("Name", self.srv_name), ("Address", self.srv_host),
-                              ("Port", self.srv_port)):
+        for label, widget in ((tr("Name"), self.srv_name), (tr("Address"), self.srv_host),
+                              (tr("Port"), self.srv_port)):
             grid.addWidget(QLabel(label, objectName="section"))
             grid.addWidget(widget)
         v.addLayout(grid)
-        test = QPushButton("Test connection")
+        test = QPushButton(tr("Test connection"))
         test.clicked.connect(self._test_remote)
         v.addWidget(test, alignment=Qt.AlignLeft)
         self.remote_state = self._text(v, "", "muted")
@@ -568,13 +563,13 @@ class SetupWizard(QDialog):
 
     def _page_local(self) -> QWidget:
         w, v = self._page()
-        self._text(v, "Everything is downloaded into the launcher's own folder; nothing is "
+        self._text(v, tr("Everything is downloaded into the launcher's own folder; nothing is "
                       "installed system-wide. This takes a few minutes, and only once: further "
-                      "servers on this PC share these files.", "muted")
+                      "servers on this PC share these files."), "muted")
         self.downloads = LocalDownloads(self.cfg, w)
         self.downloads.changed.connect(self._update_next)
         v.addWidget(self.downloads)
-        self.local_autostart = QCheckBox("Start the local server together with the launcher")
+        self.local_autostart = QCheckBox(tr("Start the local server together with the launcher"))
         self.local_autostart.setChecked(True)
         v.addWidget(self.local_autostart)
         v.addStretch()
@@ -582,15 +577,15 @@ class SetupWizard(QDialog):
 
     def _page_android(self) -> QWidget:
         w, v = self._page()
-        self._text(v, "Do you also play on Android with the "
+        self._text(v, tr("Do you also play on Android with the "
                       '<a href="https://github.com/propanisen/Grasscutter-Android">Grasscutter-Android</a> '
                       "app? Phones download the game data (about 78 GB) after the first login. With a "
                       "folder that holds these files, they come from this PC instead of the official "
-                      "server.")
-        self.android_none = self._choice("No Android\nPhones download from the official server, or you "
-                                         "only play on this PC.")
-        self.android_folder = self._choice("Use a folder with the Android game data\nThe local server "
-                                           "shares it with phones in your network.")
+                      "server."))
+        self.android_none = self._choice(tr("No Android\nPhones download from the official server, or you "
+                                         "only play on this PC."))
+        self.android_folder = self._choice(tr("Use a folder with the Android game data\nThe local server "
+                                           "shares it with phones in your network."))
         group = QButtonGroup(w)
         for b in (self.android_none, self.android_folder):
             group.addButton(b)
@@ -598,39 +593,38 @@ class SetupWizard(QDialog):
             b.toggled.connect(lambda _on: self._android_changed())
         row = QHBoxLayout()
         self.android_dir = QLineEdit(self.cfg.get("android_mirror"))
-        self.android_dir.setPlaceholderText("Folder with the Android game data, e.g. /mnt/data/gc-mirror")
+        self.android_dir.setPlaceholderText(tr("Folder with the Android game data, e.g. /mnt/data/gc-mirror"))
         self.android_dir.textChanged.connect(lambda _t: self._android_changed())
         row.addWidget(self.android_dir, 1)
-        browse = QPushButton("Browse")
+        browse = QPushButton(tr("Browse"))
         browse.clicked.connect(self._browse_android)
         row.addWidget(browse)
         v.addLayout(row)
         self.android_state = self._text(v, "", "muted")
-        self._text(v, f'How to fill the folder: <a href="{ANDROID_MIRROR_GUIDE}">mirror guide</a>. '
-                      "Phones must reach this PC: open TCP 8088 and UDP 22101 in the firewall.", "muted")
+        self._text(v, tr('How to fill the folder: <a href="{ANDROID_MIRROR_GUIDE}">mirror guide</a>. Phones must reach this PC: open TCP 8088 and UDP 22101 in the firewall.').format(ANDROID_MIRROR_GUIDE=ANDROID_MIRROR_GUIDE), "muted")
         (self.android_folder if self.cfg.get("android_mirror") else self.android_none).setChecked(True)
         v.addStretch()
         return w
 
     def _page_patch(self) -> QWidget:
         w, v = self._page()
-        self._text(v, "The game needs a small patch (<b>ext.dll</b>) to connect to your server. "
-                      "The launcher puts it in only while the game runs.")
-        self.patch_release = self._choice("Download the verified release (recommended)\nFrom the "
+        self._text(v, tr("The game needs a small patch (<b>ext.dll</b>) to connect to your server. "
+                      "The launcher puts it in only while the game runs."))
+        self.patch_release = self._choice(tr("Download the verified release (recommended)\nFrom the "
                                           "hk4e-patch-universal releases, checked against its SHA-256 "
-                                          "before every start.")
-        self.patch_file_btn = self._choice("Use my own ext.dll\nYour own build is used as it is; it is "
-                                           "not verified.")
+                                          "before every start."))
+        self.patch_file_btn = self._choice(tr("Use my own ext.dll\nYour own build is used as it is; it is "
+                                           "not verified."))
         group = QButtonGroup(w)
         for b in (self.patch_release, self.patch_file_btn):
             group.addButton(b)
             v.addWidget(b)
         row = QHBoxLayout()
         self.patch_file = QLineEdit()
-        self.patch_file.setPlaceholderText("Path to ext.dll")
+        self.patch_file.setPlaceholderText(tr("Path to ext.dll"))
         self.patch_file.textChanged.connect(lambda _t: self._update_next())
         row.addWidget(self.patch_file, 1)
-        browse = QPushButton("Browse")
+        browse = QPushButton(tr("Browse"))
         browse.clicked.connect(self._browse_patch)
         row.addWidget(browse)
         v.addLayout(row)
@@ -642,12 +636,12 @@ class SetupWizard(QDialog):
 
     def _page_done(self) -> QWidget:
         w, v = self._page()
-        self._text(v, "<b>All set.</b> Press Finish to save. Then press <b>Start Game</b>.")
+        self._text(v, tr("<b>All set.</b> Press Finish to save. Then press <b>Start Game</b>."))
         self.summary = self._text(v, "", "")
-        self._text(v, "No account yet? In the game's login window press <b>Register now</b>, or "
-                      "use the account button on the right side of the launcher.", "muted")
-        self._text(v, "The first login on a new server takes longer: the server prepares the world "
-                      "once. Later logins are quicker.", "muted")
+        self._text(v, tr("No account yet? In the game's login window press <b>Register now</b>, or "
+                      "use the account button on the right side of the launcher."), "muted")
+        self._text(v, tr("The first login on a new server takes longer: the server prepares the world "
+                      "once. Later logins are quicker."), "muted")
         v.addStretch()
         return w
 
@@ -661,7 +655,7 @@ class SetupWizard(QDialog):
         self._update_next()
 
     def _browse_game(self):
-        d = QFileDialog.getExistingDirectory(self, "Game folder", self.game_dir.text())
+        d = QFileDialog.getExistingDirectory(self, tr("Game folder"), self.game_dir.text())
         if d:
             self.game_dir.setText(d)
 
@@ -674,15 +668,15 @@ class SetupWizard(QDialog):
     def _search_game(self):
         self.search_btn.setEnabled(False)
         self.game_list.clear()
-        self.game_state.setText("Searching for the game…")
+        self.game_state.setText(tr("Searching for the game…"))
 
         def show(dirs: list[Path]):
             self.search_btn.setEnabled(True)
             for d in dirs:
                 ver = patch.game_version(d)
                 ok = not ver or ver == GAME_VERSION
-                label = ver or "unknown version"
-                item = QListWidgetItem(f"{d}    —    {label}" + ("" if ok else f" (needs {GAME_VERSION})"))
+                label = ver or tr("unknown version")
+                item = QListWidgetItem(f"{d}    —    {label}" + ("" if ok else tr(' (needs {GAME_VERSION})').format(GAME_VERSION=GAME_VERSION)))
                 item.setSizeHint(QSize(0, 38))
                 item.setData(Qt.UserRole, str(d))
                 icon = exe_icon.cached_icon(patch.find_game_exe(d)) if ok else None
@@ -697,28 +691,27 @@ class SetupWizard(QDialog):
                     self.game_list.setCurrentRow(best)
             self._game_changed()
             if not dirs:
-                self.game_state.setText("Not found automatically. Choose the folder with Browse.")
+                self.game_state.setText(tr("Not found automatically. Choose the folder with Browse."))
         run_bg(patch.search_game_dirs, show, owner=self)
 
     # -- server ----------------------------------------------------------------------------
     def _remote(self) -> Server:
-        return Server(self.srv_name.text().strip() or "My server", self.srv_host.text().strip(),
+        return Server(self.srv_name.text().strip() or tr("My server"), self.srv_host.text().strip(),
                       self.srv_port.value())
 
     def _test_remote(self):
         if not self.srv_host.text().strip():
-            self.remote_state.setText('<span style="color:#ef6b6b">Enter the address first.</span>')
+            self.remote_state.setText(tr('<span style="color:#ef6b6b">Enter the address first.</span>'))
             return
         srv = self._remote()
-        self.remote_state.setText("Testing…")
+        self.remote_state.setText(tr("Testing…"))
 
         def show(st):
             if st.online:
                 self.remote_state.setText(f'<span style="color:#7ee2a0">✔ {st.describe()}</span>')
             else:
                 self.remote_state.setText(
-                    f'<span style="color:#ef6b6b">✘ {st.describe()}</span><br>You can still go '
-                    "on; Start Game turns on once the server answers.")
+                    tr('<span style="color:#ef6b6b">✘ {describe}</span><br>You can still go on; Start Game turns on once the server answers.').format(describe=st.describe()))
         run_bg(lambda: server.probe(srv), show, owner=self)
 
     def _enter_local(self):
@@ -730,7 +723,7 @@ class SetupWizard(QDialog):
         return Path(text).expanduser() if text else None
 
     def _browse_android(self):
-        d = QFileDialog.getExistingDirectory(self, "Android game data", self.android_dir.text())
+        d = QFileDialog.getExistingDirectory(self, tr("Android game data"), self.android_dir.text())
         if d:
             self.android_dir.setText(d)
             self.android_folder.setChecked(True)
@@ -748,10 +741,9 @@ class SetupWizard(QDialog):
                 count = 0
             ip = local_server.lan_ip()
             self.android_state.setText(
-                f'<span style="color:#7ee2a0">✔ folder found ({count} entries)</span> · phones get it '
-                f"from http://{ip or '<this PC>'}:{local_server.DISPATCH_PORT}/mirror")
+                tr('<span style="color:#7ee2a0">✔ folder found ({count} entries)</span> · phones get it from http://{value}:{DISPATCH_PORT}/mirror').format(count=count, value=ip or '<this PC>', DISPATCH_PORT=local_server.DISPATCH_PORT))
         elif folder:
-            self.android_state.setText('<span style="color:#ef6b6b">✘ this folder does not exist</span>')
+            self.android_state.setText(tr('<span style="color:#ef6b6b">✘ this folder does not exist</span>'))
         else:
             self.android_state.setText("")
         self._update_next()
@@ -762,24 +754,24 @@ class SetupWizard(QDialog):
         self._update_next()
 
     def _browse_patch(self):
-        f = QFileDialog.getOpenFileName(self, "ext.dll", self.patch_file.text(), "DLL (*.dll)")[0]
+        f = QFileDialog.getOpenFileName(self, tr("ext.dll"), self.patch_file.text(), "DLL (*.dll)")[0]
         if f:
             self.patch_file.setText(f)
             self.patch_file_btn.setChecked(True)
 
     # -- finish ----------------------------------------------------------------------------
     def _enter_done(self):
-        lines = [f"Game: {self._game_dir()}"]
+        lines = [tr('Game: {game_dir}').format(game_dir=self._game_dir())]
         if self.use_local.isChecked():
-            lines.append(f"Server: {LOCAL_NAME} (127.0.0.1:{local_server.DISPATCH_PORT}), "
-                         + ("starts with the launcher" if self.local_autostart.isChecked()
-                            else "start it with ☰ → Start local server"))
-            lines.append("Android data: " + (str(self._android_dir()) if self.android_folder.isChecked()
-                                             else "not shared"))
+            lines.append(tr('Server: {LOCAL_NAME} (127.0.0.1:{DISPATCH_PORT}), ').format(LOCAL_NAME=tr(LOCAL_NAME), DISPATCH_PORT=local_server.DISPATCH_PORT)
+                         + (tr("starts with the launcher") if self.local_autostart.isChecked()
+                            else tr("start it with ☰ → Start local server")))
+            lines.append(tr("Android data: ") + (str(self._android_dir()) if self.android_folder.isChecked()
+                                             else tr("not shared")))
         else:
             srv = self._remote()
-            lines.append(f"Server: {srv.name} ({srv.address})")
-        lines.append("Patch: " + ("verified release" if self.patch_release.isChecked()
+            lines.append(tr('Server: {name} ({address})').format(name=srv.name, address=srv.address))
+        lines.append(tr("Patch: ") + (tr("verified release") if self.patch_release.isChecked()
                                   else self.patch_file.text().strip()))
         self.summary.setText("<br>".join(lines))
 
@@ -788,7 +780,7 @@ class SetupWizard(QDialog):
         c.set("game_dir", str(self._game_dir() or ""))
         if self.use_local.isChecked():
             existing = next((s for s in c.servers() if s.local_key == "main"), None)
-            srv = existing or Server(LOCAL_NAME, "127.0.0.1", local_server.DISPATCH_PORT)
+            srv = existing or Server(tr(LOCAL_NAME), "127.0.0.1", local_server.DISPATCH_PORT)
             c.set("local_server_autostart", "1" if self.local_autostart.isChecked() else "0")
             c.set("android_mirror", str(self._android_dir() or "") if self.android_folder.isChecked() else "")
         else:

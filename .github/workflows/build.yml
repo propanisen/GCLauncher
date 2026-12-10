@@ -51,6 +51,7 @@ jobs:
           dist/GCLauncher-x86_64.AppImage --appimage-extract >/dev/null
           PY=$(ls squashfs-root/opt/python*/bin/python3.* | head -1)
           "$PY" -c "import gclauncher, gclauncher.ui, gclauncher.browser_proxy, gclauncher.local_server, gclauncher.mongodb, gclauncher.java_runtime, gclauncher.wizard, gclauncher.wallpapers, gclauncher.exe_icon, cryptography, PySide6.QtWidgets; print('import ok', gclauncher.__version__)"
+          "$PY" -c "from gclauncher import i18n; i18n.set_language('ja'); assert i18n.tr('Cancel') != 'Cancel', 'locales missing'; print('locales ok')"
           rm -rf squashfs-root
 
       - name: Attest build provenance
