@@ -7,10 +7,13 @@ only reports that a new version exists.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
 import stat
+import time
+import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
@@ -48,10 +51,64 @@ def _get(url: str, timeout: float = 20) -> bytes:
         return r.read()
 
 
+# GitHub allows 60 API requests an hour per internet connection without signing in, and every
+# launcher start asks several things. Answers are kept on disk: reused for a while, then asked
+# again with their ETag; a "not modified" answer does not count against the limit.
+GITHUB_CACHE = paths.CACHE_DIR / "github"
+GITHUB_MAX_AGE = 600  # seconds
+
+
+class GitHubLimit(OSError):
+    """The hourly GitHub limit is reached and there is no earlier answer to use."""
+
+
+def github_api(path: str, max_age: float = GITHUB_MAX_AGE):
+    """GET https://api.github.com/<path> as JSON, cached (see above). Raises on errors, except
+    that an earlier answer is used when GitHub cannot be reached or the limit is reached."""
+    url = f"https://api.github.com/{path.lstrip('/')}"
+    cache = GITHUB_CACHE / (hashlib.sha1(url.encode()).hexdigest() + ".json")
+    try:
+        old = json.loads(cache.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        old = None
+    if old and time.time() - old.get("time", 0) < max_age:
+        return old["data"]
+    headers = dict(UA, Accept="application/vnd.github+json")
+    if old and old.get("etag"):
+        headers["If-None-Match"] = old["etag"]
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=20) as r:
+            data = json.loads(r.read())
+            etag = r.headers.get("ETag", "")
+    except urllib.error.HTTPError as e:
+        if e.code == 304 and old:
+            data, etag = old["data"], old.get("etag", "")
+        elif old and (e.code in (403, 429) or e.code >= 500):
+            return old["data"]
+        elif e.code in (403, 429) and e.headers.get("X-RateLimit-Remaining") == "0":
+            reset = e.headers.get("X-RateLimit-Reset", "")
+            when = time.strftime("%H:%M", time.localtime(int(reset))) if reset.isdigit() else "an hour"
+            raise GitHubLimit("GitHub allows 60 requests an hour without signing in and that is "
+                              f"used up for now; try again after {when}") from e
+        else:
+            raise
+    except OSError:
+        if old:
+            return old["data"]
+        raise
+    try:
+        GITHUB_CACHE.mkdir(parents=True, exist_ok=True)
+        cache.write_text(json.dumps({"time": time.time(), "etag": etag, "data": data}),
+                         encoding="utf-8")
+    except OSError:
+        pass
+    return data
+
+
 def check() -> Update | None:
     """Return an Update if the latest release is newer, else None. Never raises for network errors."""
     try:
-        rel = json.loads(_get(f"https://api.github.com/repos/{LAUNCHER_REPO}/releases/latest"))
+        rel = github_api(f"repos/{LAUNCHER_REPO}/releases/latest")
     except Exception:  # noqa: BLE001
         return None
     assets = {a["name"]: a["browser_download_url"] for a in rel.get("assets", [])}

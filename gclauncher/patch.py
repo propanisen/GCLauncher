@@ -174,9 +174,9 @@ def cached_release() -> PatchInfo | None:
 
 def fetch_latest_release() -> PatchInfo:
     """Download the latest release DLL and verify it against SHA256SUMS."""
-    api = f"https://api.github.com/repos/{PATCH_REPO}/releases/latest"
+    from . import updater
     try:
-        rel = json.loads(_get(api))
+        rel = updater.github_api(f"repos/{PATCH_REPO}/releases/latest")
     except Exception as e:  # noqa: BLE001
         raise PatchError(f"cannot query releases of {PATCH_REPO}: {e}") from e
     assets = {a["name"]: a["browser_download_url"] for a in rel.get("assets", [])}

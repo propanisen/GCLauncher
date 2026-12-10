@@ -109,7 +109,7 @@ def problems(folder: Path | None, java: str) -> list[str]:
 # -- downloads -----------------------------------------------------------------------------------
 
 def latest_release() -> dict:
-    return json.loads(updater._get(f"https://api.github.com/repos/{SERVER_REPO}/releases/latest"))
+    return updater.github_api(f"repos/{SERVER_REPO}/releases/latest")
 
 
 def download_server(folder: Path, progress=None, tick=None) -> str:

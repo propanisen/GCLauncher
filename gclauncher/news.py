@@ -118,11 +118,10 @@ def parse_commits(source: str, commits: list[dict]) -> list[NewsItem]:
 
 
 def _fetch_source(source: str, repo: str) -> list[NewsItem]:
-    api = f"https://api.github.com/repos/{repo}"
-    releases = json.loads(updater._get(f"{api}/releases?per_page={PER_SOURCE}"))
+    releases = updater.github_api(f"repos/{repo}/releases?per_page={PER_SOURCE}")
     if releases:
         return parse_releases(source, releases, repo.split("/")[-1])
-    commits = json.loads(updater._get(f"{api}/commits?per_page={PER_SOURCE * 4}"))
+    commits = updater.github_api(f"repos/{repo}/commits?per_page={PER_SOURCE * 4}")
     return parse_commits(source, commits)[:PER_SOURCE]
 
 
