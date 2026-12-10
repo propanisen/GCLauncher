@@ -296,6 +296,7 @@
  "The resource pack (about 500 MB to download, 3 GB on disk; needs git).": "Paket resource (unduhan sekitar 500 MB, 3 GB di disk; memerlukan git).",
  "The resource pack is ready.": "Paket resource siap digunakan.",
  "The server does not answer. Start Game turns on again once it is back.": "Server tidak merespons. \"Mulai Game\" akan aktif lagi setelah server bisa dihubungi.",
+ "The server on this PC stops; start it again afterwards.": "Server di PC ini akan berhenti; jalankan lagi setelahnya.",
  "The update is installed. Restart the launcher to use it.": "Pembaruan telah diinstal. Mulai ulang launcher untuk menerapkannya.",
  "This PC": "PC Ini",
  "This PC {n}": "PC Ini {n}",

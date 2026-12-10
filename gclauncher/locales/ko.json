@@ -315,6 +315,7 @@
  "The resource pack (about 500 MB to download, 3 GB on disk; needs git).": "리소스 팩 (다운로드 약 500MB, 디스크 3GB, git 필요).",
  "The resource pack is ready.": "리소스 팩 준비 완료.",
  "The server does not answer. Start Game turns on again once it is back.": "서버가 응답하지 않습니다. 서버에 다시 연결되면 '게임 시작'이 활성화됩니다.",
+ "The server on this PC stops; start it again afterwards.": "이 PC의 서버가 중지됩니다. 이후 다시 시작하세요.",
  "The update is installed. Restart the launcher to use it.": "업데이트가 설치되었습니다. 런처를 다시 시작하면 적용됩니다.",
  "This PC": "이 PC",
  "This PC {n}": "이 PC {n}",

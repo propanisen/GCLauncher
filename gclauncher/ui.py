@@ -2873,7 +2873,7 @@ class MainWindow(QMainWindow):
         before = i18n.current()
         lang = i18n.set_language(self.cfg.get("language"))  # so the question is in it already
         name = i18n.LANGUAGES.get(lang, lang)
-        note = tr("The local server stops and starts again with the launcher.") if self.local.running() else ""
+        note = tr("The server on this PC stops; start it again afterwards.") if self.local.running() else ""
         if not ask(self, APP_NAME, tr("Restart the launcher now to switch to {language}?")
                    .format(language=name) + (f"\n\n{note}" if note else "")):
             i18n.set_language(before)  # this window stays in one language

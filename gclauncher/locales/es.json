@@ -310,6 +310,7 @@
  "The resource pack (about 500 MB to download, 3 GB on disk; needs git).": "Paquete de recursos (unos 500 MB de descarga, 3 GB en disco; requiere git).",
  "The resource pack is ready.": "El paquete de recursos está listo.",
  "The server does not answer. Start Game turns on again once it is back.": "El servidor no responde. «Jugar» volverá a estar disponible cuando se pueda conectar.",
+ "The server on this PC stops; start it again afterwards.": "El servidor de este PC se detendrá; vuelve a iniciarlo después.",
  "The update is installed. Restart the launcher to use it.": "Actualización instalada. Reinicia el launcher para aplicarla.",
  "This PC": "Este PC",
  "This PC {n}": "Este PC {n}",

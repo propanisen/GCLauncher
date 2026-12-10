@@ -311,6 +311,7 @@
  "The resource pack (about 500 MB to download, 3 GB on disk; needs git).": "Gói tài nguyên (tải khoảng 500 MB, chiếm 3 GB ổ đĩa; cần git).",
  "The resource pack is ready.": "Gói tài nguyên đã sẵn sàng.",
  "The server does not answer. Start Game turns on again once it is back.": "Máy chủ không phản hồi. Nút \"Vào Game\" sẽ bật lại khi máy chủ hoạt động trở lại.",
+ "The server on this PC stops; start it again afterwards.": "Máy chủ trên PC này sẽ dừng; hãy khởi động lại sau đó.",
  "The update is installed. Restart the launcher to use it.": "Đã cài bản cập nhật. Khởi động lại trình khởi chạy để áp dụng.",
  "This PC": "PC này",
  "This PC {n}": "PC này {n}",

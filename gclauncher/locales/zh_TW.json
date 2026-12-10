@@ -317,6 +317,7 @@
  "The resource pack (about 500 MB to download, 3 GB on disk; needs git).": "資源包（下載約 500 MB，佔用 3 GB 磁碟空間；需要 git）。",
  "The resource pack is ready.": "資源包已就緒。",
  "The server does not answer. Start Game turns on again once it is back.": "伺服器沒有回應。恢復連線後，「開始遊戲」將重新啟用。",
+ "The server on this PC stops; start it again afterwards.": "這台電腦的伺服器將停止，之後請重新啟動。",
  "The update is installed. Restart the launcher to use it.": "更新已安裝，重新啟動啟動器後即可套用。",
  "This PC": "這台電腦",
  "This PC {n}": "這台電腦 {n}",

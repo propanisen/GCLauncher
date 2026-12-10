@@ -317,6 +317,7 @@
  "The resource pack (about 500 MB to download, 3 GB on disk; needs git).": "リソースパック（ダウンロード約 500 MB、ディスク使用量 3 GB。git が必要）。",
  "The resource pack is ready.": "リソースパックの準備ができました。",
  "The server does not answer. Start Game turns on again once it is back.": "サーバーが応答しません。接続できるようになると「ゲーム開始」が再び有効になります。",
+ "The server on this PC stops; start it again afterwards.": "この PC のサーバーは停止します。後でもう一度起動してください。",
  "The update is installed. Restart the launcher to use it.": "アップデートをインストールしました。ランチャーを再起動すると反映されます。",
  "This PC": "この PC",
  "This PC {n}": "この PC {n}",

@@ -315,6 +315,7 @@
  "The resource pack (about 500 MB to download, 3 GB on disk; needs git).": "แพ็กรีซอร์ส (ดาวน์โหลดประมาณ 500 MB ใช้พื้นที่ 3 GB ต้องมี git)",
  "The resource pack is ready.": "แพ็กรีซอร์สพร้อมใช้งาน",
  "The server does not answer. Start Game turns on again once it is back.": "เซิร์ฟเวอร์ไม่ตอบสนอง ปุ่ม \"เริ่มเกม\" จะกดได้อีกครั้งเมื่อเชื่อมต่อได้",
+ "The server on this PC stops; start it again afterwards.": "เซิร์ฟเวอร์บนพีซีนี้จะหยุดทำงาน โปรดเริ่มใหม่อีกครั้งภายหลัง",
  "The update is installed. Restart the launcher to use it.": "ติดตั้งอัปเดตแล้ว รีสตาร์ทลอนเชอร์เพื่อใช้งาน",
  "This PC": "พีซีนี้",
  "This PC {n}": "พีซีนี้ {n}",

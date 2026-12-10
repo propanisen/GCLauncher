@@ -315,6 +315,7 @@
  "The resource pack (about 500 MB to download, 3 GB on disk; needs git).": "Пакет ресурсов (около 500 МБ для загрузки, 3 ГБ на диске; требуется git).",
  "The resource pack is ready.": "Пакет ресурсов готов.",
  "The server does not answer. Start Game turns on again once it is back.": "Сервер не отвечает. Кнопка «Играть» снова станет доступна, когда он появится в сети.",
+ "The server on this PC stops; start it again afterwards.": "Сервер на этом ПК будет остановлен; затем запустите его снова.",
  "The update is installed. Restart the launcher to use it.": "Обновление установлено. Перезапустите лаунчер, чтобы применить его.",
  "This PC": "Этот ПК",
  "This PC {n}": "Этот ПК {n}",

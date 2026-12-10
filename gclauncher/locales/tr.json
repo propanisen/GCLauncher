@@ -315,6 +315,7 @@
  "The resource pack (about 500 MB to download, 3 GB on disk; needs git).": "Kaynak paketi (yaklaşık 500 MB indirme, diskte 3 GB; git gerektirir).",
  "The resource pack is ready.": "Kaynak paketi hazır.",
  "The server does not answer. Start Game turns on again once it is back.": "Sunucu yanıt vermiyor. Sunucuya yeniden ulaşıldığında \"Oyunu Başlat\" tekrar etkinleşir.",
+ "The server on this PC stops; start it again afterwards.": "Bu bilgisayardaki sunucu durdurulur; ardından yeniden başlatın.",
  "The update is installed. Restart the launcher to use it.": "Güncelleme yüklendi. Uygulamak için başlatıcıyı yeniden başlatın.",
  "This PC": "Bu Bilgisayar",
  "This PC {n}": "Bu Bilgisayar {n}",
