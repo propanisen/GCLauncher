@@ -11,7 +11,9 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import stat
+import subprocess
 import time
 import urllib.error
 import urllib.request
@@ -180,13 +182,25 @@ def start_detached(appimage: Path) -> None:
 # ---------------------------------------------------------------------------
 
 DESKTOP = Path.home() / ".local/share/applications/gclauncher.desktop"
-ICON_DST = Path.home() / ".local/share/icons/hicolor/256x256/apps/gclauncher.png"
+ICON_DIR = Path.home() / ".local/share/icons/hicolor/256x256/apps"
+
+
+def icon_name() -> str:
+    """The icon's theme name, with a hash of the picture in it. Desktops such as KDE Plasma keep
+    icons by name until the next login, so a new picture under the old name would not show."""
+    try:
+        digest = hashlib.sha256(paths.ICON.read_bytes()).hexdigest()[:8]
+    except OSError:
+        return "gclauncher"
+    return f"gclauncher-{digest}"
 
 
 def desktop_integrated() -> bool:
-    """The menu entry exists and shows the current icon (it changed in 0.7.0)."""
+    """The menu entry exists and points at the current icon."""
     try:
-        return DESKTOP.is_file() and ICON_DST.read_bytes() == paths.ICON.read_bytes()
+        name = icon_name()
+        return ((ICON_DIR / f"{name}.png").is_file()
+                and f"Icon={name}\n" in DESKTOP.read_text(encoding="utf-8"))
     except OSError:
         return False
 
@@ -194,9 +208,13 @@ def desktop_integrated() -> bool:
 def integrate_desktop() -> None:
     """Create a menu entry and install the icon. For AppImage runs; harmless otherwise."""
     exe = running_appimage() or Path(os.sys.argv[0]).resolve()
-    ICON_DST.parent.mkdir(parents=True, exist_ok=True)
+    name = icon_name()
+    ICON_DIR.mkdir(parents=True, exist_ok=True)
     if paths.ICON.is_file():
-        ICON_DST.write_bytes(paths.ICON.read_bytes())
+        (ICON_DIR / f"{name}.png").write_bytes(paths.ICON.read_bytes())
+        for old in ICON_DIR.glob("gclauncher*.png"):  # earlier pictures, including plain "gclauncher"
+            if old.name != f"{name}.png":
+                old.unlink(missing_ok=True)
     DESKTOP.parent.mkdir(parents=True, exist_ok=True)
     DESKTOP.write_text(
         "[Desktop Entry]\n"
@@ -204,8 +222,19 @@ def integrate_desktop() -> None:
         f"Name={APP_NAME}\n"
         "Comment=Grasscutter private server launcher\n"
         f"Exec={exe} %U\n"
-        "Icon=gclauncher\n"
+        f"Icon={name}\n"
         "Terminal=false\n"
         "Categories=Game;\n",
         encoding="utf-8",
     )
+    _refresh_menu_caches()
+
+
+def _refresh_menu_caches() -> None:
+    """Tell the desktop about the changed entry; every tool is optional."""
+    for cmd in (["update-desktop-database", str(DESKTOP.parent)], ["kbuildsycoca6"], ["kbuildsycoca5"]):
+        if shutil.which(cmd[0]):
+            try:
+                subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+            except (OSError, subprocess.SubprocessError):
+                pass
