@@ -22,7 +22,10 @@ DIR = paths.CACHE_DIR / "backgrounds"
 INDEX = DIR / "index.json"
 KEEP = 10
 TAG = "genshin_impact"
-MIN_WIDTH = 1280
+MIN_WIDTH = 1920
+# 2: pictures in full size. Version 1 kept Konachan's ~1500 px samples, which look blurry on
+# large or HiDPI screens; those are dropped once.
+VERSION = 2
 # Konachan's "safe" still allows revealing pictures; in safe mode these tags are skipped too.
 SUGGESTIVE = {
     "ass", "bikini", "bottomless", "bra", "breasts", "cameltoe", "cleavage", "erect_nipples",
@@ -46,14 +49,19 @@ def _load() -> dict:
     try:
         data = json.loads(INDEX.read_text(encoding="utf-8"))
         data["pictures"] = [Picture(**p) for p in data.get("pictures", [])]
-        return data
     except (OSError, ValueError, TypeError):
-        return {"pictures": [], "shown": -1}
+        return {"pictures": [], "shown": -1, "version": VERSION}
+    if data.get("version") != VERSION:
+        for p in data["pictures"]:
+            (DIR / p.file).unlink(missing_ok=True)
+        data = {"pictures": [], "shown": -1, "version": VERSION}
+        _save(data)
+    return data
 
 
 def _save(data: dict) -> None:
     DIR.mkdir(parents=True, exist_ok=True)
-    out = dict(data, pictures=[asdict(p) for p in data["pictures"]])
+    out = dict(data, pictures=[asdict(p) for p in data["pictures"]], version=VERSION)
     INDEX.write_text(json.dumps(out, indent=1), encoding="utf-8")
 
 
@@ -90,9 +98,7 @@ def _api(nsfw: bool) -> str:
 
 
 def _image_url(post: dict) -> str:
-    # The sample (about 1500 px wide) is plenty for a launcher window and much smaller.
-    if (post.get("sample_width") or 0) >= MIN_WIDTH and post.get("sample_url"):
-        return post["sample_url"]
+    # The full-size JPEG: the ~1500 px sample looks blurry on large or HiDPI screens.
     return post.get("jpeg_url") or post.get("file_url") or ""
 
 
@@ -133,7 +139,7 @@ def clear() -> None:
     """Remove every saved picture (e.g. after turning NSFW off)."""
     for p in _load()["pictures"]:
         (DIR / p.file).unlink(missing_ok=True)
-    _save({"pictures": [], "shown": -1})
+    _save({"pictures": [], "shown": -1, "version": VERSION})
 
 
 def path(pic: Picture) -> Path:

@@ -180,17 +180,23 @@ class NewLocalServer(QDialog):
         close.clicked.connect(self.reject)
         top.addWidget(close)
         v.addLayout(top)
-        info = QLabel("Every server on this PC has its own accounts and world. They share the "
-                      "downloaded server, resource pack, MongoDB and Java, so a further server needs "
-                      "only a few MB. One of them runs at a time.", objectName="muted")
+        self.first = not any(s.local_key == "main" for s in cfg.servers())
+        info = QLabel("A Grasscutter server that runs on this PC. One of them runs at a time; "
+                      "starting another stops the running one first.", objectName="muted")
         info.setWordWrap(True)
         v.addWidget(info)
         v.addWidget(QLabel("Name", objectName="section"))
         self.name = QLineEdit(self._free_name())
         self.name.textChanged.connect(lambda _t: self._update())
         v.addWidget(self.name)
+        v.addWidget(QLabel("Its own", objectName="section"))
+        self.own = QLabel("", objectName="muted")
+        self.own.setWordWrap(True)
+        self.own.setTextFormat(Qt.RichText)
+        self.own.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        v.addWidget(self.own)
+        v.addWidget(QLabel("Shared by all servers on this PC (downloaded once)", objectName="section"))
         self.downloads = LocalDownloads(cfg, self)
-        self.downloads.hide()
         self.downloads.changed.connect(self._update)
         v.addWidget(self.downloads)
         v.addStretch()
@@ -217,10 +223,25 @@ class NewLocalServer(QDialog):
     def value(self) -> str:
         return self.name.text().strip()
 
+    def _own_text(self) -> str:
+        if self.first:
+            key = "main"
+            folder = self.downloads.folder()
+        else:
+            key = local_server._slug(self.value() or "server")
+            folder = local_server.INSTANCES / key
+        home = str(Path.home())
+        where = str(folder).replace(home, "~", 1) if str(folder).startswith(home) else str(folder)
+        settings = ("<b>config.json</b> — the server's settings" if self.first else
+                    "<b>config.json</b> — its own settings, copied from the first server on this PC")
+        return ("<b>Accounts, characters and world</b> — in its own database "
+                f"<code>{local_server.database_name(key)}</code> in MongoDB<br>"
+                f"{settings}<br>"
+                f"<b>Folder</b> — <code>{where}</code> (logs, settings"
+                + (", and the shared files below)" if self.first else "; about 100 KB)"))
+
     def _update(self):
-        if not self.downloads.ready and not self.downloads.isVisible() and self.downloads.state.text() != "Checking…":
-            self.downloads.show()
-            self.resize(self.width(), self.sizeHint().height())
+        self.own.setText(self._own_text())
         why = ""
         if not self.value():
             why = "Enter a name"

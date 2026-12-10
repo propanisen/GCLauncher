@@ -29,7 +29,7 @@ launcher reads your client's version and warns if it does not match the server's
   on this PC), the Android game data if you want it, and the patch. Next only turns on once a
   step is complete, and every download shows its progress.
 - **Servers at a glance** — every saved server is a tile on the left with an online dot; the
-  headline shows the game version, the newest server release and how far the story works.
+  headline shows the game version, the newest server release and, once it is named, how far the story works.
 - **Several servers on this PC** — each with its own accounts and world, all sharing one download
   of the server, resource pack, MongoDB and Java (see [Local server](#local-server)).
 - **One-click play** — launches the game through [umu](https://github.com/Open-Wine-Components/umu-launcher)
@@ -121,7 +121,8 @@ changed one by one under ⚙.
   to add a server by its address or make a **new server on this PC**, the number of saved
   servers, ⚙ settings and the launcher version. Right-click a tile to edit or remove it.
 - **Headline** — the game version, the newest server release, how far the main story is tested
-  in the game (from the server's [story page](https://github.com/propanisen/Grasscutter/blob/main/docs/story.md)),
+  in the game when the server's [story page](https://github.com/propanisen/Grasscutter/blob/main/docs/story.md)
+  names it (otherwise the server's name),
   and the selected server's status. **What works** opens the server's status page; the picture
   button shows the next background.
 - **News** — a large card with the newest releases of the server, the Android app and the

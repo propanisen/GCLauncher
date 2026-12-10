@@ -338,7 +338,7 @@ def load_picture(path: str | Path | None) -> QPixmap | None:
         return None
     path = Path(path)
     if path.suffix.lower() == ".svg":
-        return svg_pixmap(path, 1920, 1080) if path.is_file() else None
+        return svg_pixmap(path, 3840, 2160) if path.is_file() else None
     pix = QPixmap(str(path))
     return None if pix.isNull() else pix
 
@@ -1344,10 +1344,16 @@ class Background(QWidget):
         p = QPainter(self)
         r = self.rect()
         if self._src and not self._src.isNull():
-            if self._scaled is None or self._scaled.size() != r.size():
-                big = self._src.scaled(r.size(), Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
-                x, y = (big.width() - r.width()) // 2, (big.height() - r.height()) // 3
-                self._scaled = big.copy(x, y, r.width(), r.height())
+            # Scale in device pixels: with display scaling (125 %, 150 %, …) a logical-size
+            # pixmap would be stretched up again and look blurry.
+            dpr = self.devicePixelRatioF()
+            want = r.size() * dpr
+            if self._scaled is None or self._scaled.size() != want:
+                big = self._src.scaled(want, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
+                x = (big.width() - want.width()) // 2
+                y = (big.height() - want.height()) // 3
+                self._scaled = big.copy(x, y, want.width(), want.height())
+                self._scaled.setDevicePixelRatio(dpr)
             p.drawPixmap(0, 0, self._scaled)
         else:
             p.fillRect(r, QColor("#141a46"))
@@ -1415,16 +1421,17 @@ class ServerTile(QToolButton):
 
 
 class NewsBanner(QWidget):
-    """The big card on top of the news: the newest entries in turn over a picture."""
+    """The big card on top of the news: the newest entries in turn, with their first points."""
+
+    POINTS = 4
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setFixedHeight(150)
+        self.setFixedHeight(178)
         self.setCursor(Qt.PointingHandCursor)
         self.items: list[news.NewsItem] = []
         self.index = 0
-        self._art: QPixmap | None = None
-        self.timer = QTimer(self, interval=7000, timeout=self.advance)
+        self.timer = QTimer(self, interval=9000, timeout=self.advance)
         self.timer.start()
 
     def set_items(self, items: list[news.NewsItem]) -> None:
@@ -1437,13 +1444,16 @@ class NewsBanner(QWidget):
             self.index = (self.index + 1) % len(self.items)
             self.update()
 
+    def _dots_x(self) -> float:
+        return self.width() - 20 - 22 * len(self.items)
+
     def mouseReleaseEvent(self, e):  # noqa: N802
         if e.button() != Qt.LeftButton or not self.items:
             return
-        # The dots on the right switch the entry; anywhere else opens it.
+        # The dots at the top right switch the entry; anywhere else opens it.
         x, y = e.position().x(), e.position().y()
-        if y > self.height() - 30 and x > self.width() - 20 - 22 * len(self.items):
-            slot = int((x - (self.width() - 20 - 22 * len(self.items))) // 22)
+        if y < 34 and x > self._dots_x():
+            slot = int((x - self._dots_x()) // 22)
             self.index = max(0, min(slot, len(self.items) - 1))
             self.timer.start()
             self.update()
@@ -1454,45 +1464,49 @@ class NewsBanner(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         r = QRectF(self.rect())
-        clip = QPainterPath()
-        clip.addRoundedRect(r, 10, 10)
-        p.setClipPath(clip)
-        if self._art is None or self._art.width() != self.width():
-            self._art = svg_pixmap(paths.BACKGROUND, self.width(), self.height() * 2)
-        p.drawPixmap(0, -int(self.height() * 0.55), self._art)
-        shade = QLinearGradient(0, 0, 0, r.height())
-        shade.setColorAt(0.0, QColor(8, 10, 25, 20))
-        shade.setColorAt(1.0, QColor(8, 10, 25, 215))
-        p.fillRect(r, shade)
-        if self.items:
-            item = self.items[self.index]
-            p.setPen(QColor(255, 255, 255, 190))
-            f = QFont(self.font())
-            f.setPointSizeF(8.5)
-            f.setBold(True)
-            p.setFont(f)
-            p.drawText(QRectF(16, r.height() - 78, r.width() - 32, 18), Qt.AlignLeft,
-                       f"{item.source.upper()} · {item.date}")
-            f.setPointSizeF(14)
-            f.setWeight(QFont.ExtraBold)
-            p.setFont(f)
-            p.setPen(QColor("#ffffff"))
-            title = QFontMetrics(f).elidedText(item.title, Qt.ElideRight, int(r.width() - 32))
-            p.drawText(QRectF(16, r.height() - 60, r.width() - 32, 26), Qt.AlignLeft, title)
-            f.setPointSizeF(9)
-            f.setWeight(QFont.Normal)
-            p.setFont(f)
-            p.setPen(QColor(220, 224, 240, 220))
-            summary = QFontMetrics(f).elidedText(item.summary, Qt.ElideRight,
-                                                 int(r.width() - 40 - 22 * len(self.items)))
-            p.drawText(QRectF(16, r.height() - 30, r.width() - 32, 18), Qt.AlignLeft, summary)
-            accent = QColor(accent_colors(QApplication.instance().property("accent") or "")[0])
-            x = r.width() - 20 - 22 * len(self.items) + 4
-            for i in range(len(self.items)):
-                p.setPen(Qt.NoPen)
-                p.setBrush(accent if i == self.index else QColor(255, 255, 255, 110))
-                w = 18 if i == self.index else 8
-                p.drawRoundedRect(QRectF(x + i * 22, r.height() - 21, w, 8), 4, 4)
+        accent = QColor(accent_colors(QApplication.instance().property("accent") or "")[0])
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(255, 255, 255, 14))
+        p.drawRoundedRect(r, 10, 10)
+        p.setBrush(accent)
+        p.drawRoundedRect(QRectF(0, 14, 4, r.height() - 28), 2, 2)
+        if not self.items:
+            p.end()
+            return
+        item = self.items[self.index]
+        left, width = 18.0, r.width() - 36
+        f = QFont(self.font())
+        f.setPointSizeF(8.5)
+        f.setBold(True)
+        p.setFont(f)
+        p.setPen(accent)
+        p.drawText(QRectF(left, 12, width, 18), Qt.AlignLeft | Qt.AlignVCenter,
+                   f"{item.source.upper()} · {item.date}")
+        for i in range(len(self.items)):
+            p.setPen(Qt.NoPen)
+            p.setBrush(accent if i == self.index else QColor(255, 255, 255, 90))
+            w = 18 if i == self.index else 8
+            p.drawRoundedRect(QRectF(self._dots_x() + 4 + i * 22, 17, w, 8), 4, 4)
+        f.setPointSizeF(14)
+        f.setWeight(QFont.ExtraBold)
+        p.setFont(f)
+        p.setPen(QColor("#ffffff"))
+        p.drawText(QRectF(left, 32, width, 28), Qt.AlignLeft | Qt.AlignVCenter,
+                   QFontMetrics(f).elidedText(item.title, Qt.ElideRight, int(width)))
+        f.setPointSizeF(9.5)
+        f.setWeight(QFont.Normal)
+        p.setFont(f)
+        fm = QFontMetrics(f)
+        points = item.points[: self.POINTS] or ([item.summary] if item.summary else [])
+        y = 66.0
+        for point in points:
+            p.setPen(Qt.NoPen)
+            p.setBrush(accent)
+            p.drawEllipse(QRectF(left + 1, y + 8, 5, 5))
+            p.setPen(QColor(222, 226, 242))
+            p.drawText(QRectF(left + 14, y, width - 14, 21), Qt.AlignLeft | Qt.AlignVCenter,
+                       fm.elidedText(point, Qt.ElideRight, int(width - 14)))
+            y += 24
         p.end()
 
 
@@ -1987,8 +2001,8 @@ class MainWindow(QMainWindow):
         run_bg(lambda: wallpapers.fetch_new(nsfw), done, failed, owner=self)
 
     # -- header ----------------------------------------------------------------
-    def _story_loaded(self, quest: str):
-        self.story = quest
+    def _story_loaded(self, story: news.Story):
+        self.story = story
         self.refresh_header()
 
     def refresh_header(self):
@@ -1999,9 +2013,10 @@ class MainWindow(QMainWindow):
         self.pill.setVisible(bool(release))
         self.pill.setToolTip("Newest server release")
         srv = self.current_server()
-        if self.story:
-            self.headline.setText(f"Story playable up to\n“{self.story}”")
-            self.headsub2.setText("Main story, tested in the game · from the server's story page")
+        if self.story.quest:
+            self.headline.setText(f"Story playable up to\n“{self.story.quest}”")
+            where = f"Main story · {self.story.chapter}" if self.story.chapter else "Main story"
+            self.headsub2.setText(f"{where} · tested in the game")
         else:
             self.headline.setText(srv.name if srv else APP_NAME)
             self.headsub2.setText("")
