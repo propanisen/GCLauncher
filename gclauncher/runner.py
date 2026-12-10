@@ -122,6 +122,35 @@ def build_env(cfg: Config, server: Server, proton: str) -> dict[str, str]:
     return env
 
 
+def prefix_ready(cfg: Config) -> bool:
+    return (cfg.prefix / "user.reg").is_file()
+
+
+def prepare_prefix(cfg: Config, server: Server, proton: str, timeout: float = 600) -> None:
+    """Create the Wine prefix before the first game start.
+
+    Settings that are written into the prefix registry (the browser proxy for the
+    account pages) need an existing prefix; without this they only work from the
+    second start on. umu-run returns after the wineserver has shut down, so
+    user.reg is complete when this returns.
+    """
+    if os.name == "nt" or prefix_ready(cfg):
+        return
+    umu = umu_run()
+    if not umu:
+        raise RunnerError("umu-run not found. Install umu-launcher (preinstalled on Bazzite).")
+    cfg.prefix.mkdir(parents=True, exist_ok=True)
+    paths.GAME_LOG.parent.mkdir(parents=True, exist_ok=True)
+    with paths.GAME_LOG.open("w", encoding="utf-8") as log:
+        try:
+            subprocess.run([umu, "wineboot", "-u"], env=build_env(cfg, server, proton),
+                           stdout=log, stderr=subprocess.STDOUT, timeout=timeout, check=False)
+        except subprocess.TimeoutExpired:
+            raise RunnerError("creating the Wine prefix took too long") from None
+    if not prefix_ready(cfg):
+        raise RunnerError(f"creating the Wine prefix failed (see {paths.GAME_LOG})")
+
+
 def launch(cfg: Config, server: Server, exe: Path, proton: str) -> subprocess.Popen:
     umu = umu_run()
     if not umu:

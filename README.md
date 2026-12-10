@@ -138,7 +138,8 @@ changed one by one under ⚙.
 - **Right** — links to the projects on GitHub (server, launcher, Android app, resource pack,
   client patch, issues) and to your server's account page.
 - **Status** — the game folder, the patch, the Proton build, the active profile and the local
-  server. **Start Game** starts the game; for a server on this PC that is not running it says
+  server. For a server elsewhere (address or URL) the *Server* line shows whether it is online,
+  how many players are on it and the ping. **Start Game** starts the game; for a server on this PC that is not running it says
   **Start server** first.
 - **☰ next to Start Game** — quick actions: update the patch, restore the original game files
   after a crash, download or update dwproton, clear the in-game browser cache, add, edit or
@@ -269,7 +270,8 @@ addresses pass through unchanged.
   removed when the game closes (or on the next launcher start after a crash).
 - The certificate is made on your machine
   (`~/.local/share/gclauncher/browser-ca`) and is only valid for HoYoverse's domains.
-- The very first launch creates the Wine prefix, so the redirect works from the second launch on.
+- On the very first launch the launcher creates the Wine prefix before the game starts
+  (*Preparing Wine (first start only)…*, about 15 seconds), so the redirect works right away.
 - The game's browser keeps pages in a cache and would show HoYoverse's saved page without asking
   the network. GCLauncher empties that cache (only the cache; logins and settings stay) when the
   game starts and closes. **☰ → Clear in-game browser cache** does it by hand.

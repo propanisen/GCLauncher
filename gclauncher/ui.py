@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import configparser
 import html
+import os
 import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -1870,8 +1871,10 @@ class MainWindow(QMainWindow):
         self._local_since: float | None = None  # set while the local server starts up
         self._local_stopping = False
         self.local_watch = QTimer(self, interval=1_000, timeout=self._watch_local)
+        # State and player count of a server elsewhere (the one on this PC has its own row).
+        self.remote_label = row(5, tr("Server"))
         self._row_keys = {lbl: g.itemAtPosition(r, 0).widget() for r, lbl in
-                          ((3, self.profile_label), (4, self.local_label))}
+                          ((3, self.profile_label), (4, self.local_label), (5, self.remote_label))}
         g.setColumnStretch(1, 1)
         return card
 
@@ -2108,6 +2111,7 @@ class MainWindow(QMainWindow):
         self.refresh_header()
 
     def refresh_header(self):
+        self.refresh_remote_state()
         ver = patch.game_version(self.cfg.game_dir) if self.cfg.game_dir else ""
         self.kicker.setText(tr('◆  GAME {ver}').format(ver=ver) if ver else tr("◆  GAME"))
         release = next((i.title for i in self.news_items if i.source == "Server"), "")
@@ -2134,6 +2138,33 @@ class MainWindow(QMainWindow):
                                                   else tr("offline"))
         self.headsub.setText(f'<span style="color:{color}">●</span> {srv.name} · {state}')
         self.headsub.setToolTip("" if st.online else st.describe())
+
+    def refresh_remote_state(self):
+        """The "Server" row: online state and players of the selected server if it is not this PC."""
+        srv = self.current_server()
+        show = bool(srv and not srv.local_key)
+        for w in (self.remote_label, self._row_keys[self.remote_label]):
+            w.setVisible(show)
+        if not show:
+            return
+        st = self.statuses.get(srv.name)
+        if st is None:
+            self.remote_label.setText('<span style="color:#9aa0b0">●</span> ' + tr("checking…"))
+            self.remote_label.setToolTip("")
+        elif st.online:
+            if st.max_players >= 0:
+                text = tr("Online · {players}/{cap} players · {ms} ms").format(
+                    players=st.players, cap=st.max_players, ms=st.latency_ms)
+            elif st.players == 1:
+                text = tr("Online · 1 player · {ms} ms").format(ms=st.latency_ms)
+            else:
+                text = tr("Online · {players} players · {ms} ms").format(
+                    players=st.players, ms=st.latency_ms)
+            self.remote_label.setText('<span style="color:#5fd38d">●</span> ' + text)
+            self.remote_label.setToolTip(st.describe())
+        else:
+            self.remote_label.setText('<span style="color:#ef6b6b">●</span> ' + tr("Offline"))
+            self.remote_label.setToolTip(st.describe())
 
     # -- servers -----------------------------------------------------------------
     def _game_icon(self) -> QPixmap | None:
@@ -2699,8 +2730,19 @@ class MainWindow(QMainWindow):
         self._set_busy(True)
         # Resolve Proton (may download dwproton on first run) off the GUI thread.
         chosen = self.cfg.get("proton")
+        cfg = self.cfg
+
+        def prepare():
+            proton = chosen or runner.ensure_dwproton(progress=self.progress.emit)
+            if not runner.prefix_ready(cfg) and os.name != "nt":
+                # The account-page redirect is written into the prefix registry,
+                # so the prefix has to exist before the game starts.
+                self.progress.emit(tr("Preparing Wine (first start only)…"))
+                runner.prepare_prefix(cfg, srv, proton)
+            return proton
+
         run_bg(
-            lambda: chosen or runner.ensure_dwproton(progress=self.progress.emit),
+            prepare,
             lambda proton: self._do_launch(srv, gd, exe, proton),
             self._launch_failed,
         )
