@@ -360,6 +360,31 @@ def remove_instance(key: str) -> None:
 
 # -- the running server ----------------------------------------------------------------------
 
+# Start-up phases, read from the console output. The markers are lines Grasscutter itself logs
+# while starting ("Loading resources...", "Finished loading resources.", "Dispatch server
+# started", "Done! For help").
+BOOTING, LOADING, LAUNCHING, READY = "booting", "loading", "launching", "ready"
+
+
+def startup_phase() -> str:
+    """How far the last start of the local server got, from the tail of LOG."""
+    try:
+        with LOG.open("rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 65536))
+            tail = f.read().decode("utf-8", "replace")
+    except OSError:
+        return BOOTING
+    tail = tail.rsplit("\n=== ", 1)[-1]  # only the output of the newest start
+    if "Done! For help" in tail or "Dispatch server started" in tail:
+        return READY
+    if "Finished loading resources" in tail:
+        return LAUNCHING
+    if "Loading resources" in tail:
+        return LOADING
+    return BOOTING
+
+
 class LocalServer:
     """The server process; its console output goes to LOG."""
 

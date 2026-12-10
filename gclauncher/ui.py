@@ -12,6 +12,7 @@ from __future__ import annotations
 import configparser
 import html
 import subprocess
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -115,6 +116,12 @@ QPushButton#ghost {{
     border-radius: 8px; padding: 6px 16px; font-weight: 700;
 }}
 QPushButton#ghost:hover {{ border-color: {ACCENT}; background: rgba(0,0,0,110); }}
+QPushButton#rowbtn {{
+    background: rgba(255,255,255,22); color: #ffffff; border: 1px solid rgba(255,255,255,120);
+    border-radius: 7px; padding: 2px 12px; font-size: 8.5pt; font-weight: 700;
+}}
+QPushButton#rowbtn:hover {{ border-color: {ACCENT}; background: rgba(255,255,255,40); }}
+QPushButton#rowbtn:disabled {{ color: rgba(255,255,255,110); border-color: rgba(255,255,255,50); }}
 QToolButton#round, QToolButton#link {{
     background: rgba(10,12,30,150); border: 1px solid rgba(255,255,255,55); border-radius: 18px;
 }}
@@ -438,6 +445,11 @@ def android_mirror_text(result: "android_mirror.MirrorCheck") -> str:
                         'wrong size</span>').format(missing=result.missing, count=result.listed))
     lines.append(tr("Phones can only download what is there. Complete the folder with the mirror guide."))
     return "<br>".join(lines)
+
+
+LOCAL_PHASES = {local_server.BOOTING: N_("Java is starting"), local_server.LOADING: N_("loading game data"),
+                local_server.LAUNCHING: N_("starting login and game server"),
+                local_server.READY: N_("almost ready")}
 
 
 def ask(parent: QWidget | None, title: str, text: str) -> bool:
@@ -1841,6 +1853,23 @@ class MainWindow(QMainWindow):
         self.proton_label = row(2, tr("Proton"))
         self.profile_label = row(3, tr("Profile"))
         self.local_label = row(4, tr("This PC"))
+        # The state and its start / stop button share the value column, so other rows keep their width.
+        g.removeWidget(self.local_label)
+        local_box = QHBoxLayout()
+        local_box.setContentsMargins(0, 0, 0, 0)
+        local_box.setSpacing(8)
+        local_box.addWidget(self.local_label, 1)
+        self.local_label.linkActivated.connect(
+            lambda _l: open_path(local_server.log_file(self._local_folder())))
+        # Start / stop of the server on this PC, in plain sight next to its state.
+        self.local_btn = QPushButton(objectName="rowbtn")
+        self.local_btn.setCursor(Qt.PointingHandCursor)
+        self.local_btn.clicked.connect(self.toggle_local_server)
+        local_box.addWidget(self.local_btn, 0, Qt.AlignVCenter)
+        g.addLayout(local_box, 4, 1)
+        self._local_since: float | None = None  # set while the local server starts up
+        self._local_stopping = False
+        self.local_watch = QTimer(self, interval=1_000, timeout=self._watch_local)
         self._row_keys = {lbl: g.itemAtPosition(r, 0).widget() for r, lbl in
                           ((3, self.profile_label), (4, self.local_label))}
         g.setColumnStretch(1, 1)
@@ -2230,6 +2259,11 @@ class MainWindow(QMainWindow):
 
     def _show_status(self, name: str, st: server.Status):
         self.statuses[name] = st
+        srv = self.cfg.server(name)
+        if (st.online and self._local_since is not None and srv and srv.local_key
+                and srv.local_key == self.local.key):
+            self._local_done_starting()
+            self.play_hint.setText(tr("✔ {name} is ready.").format(name=name))
         if name in self.tiles:
             self.tiles[name].set_online(st.online, st.describe())
         if name != self.active_name:
@@ -2378,19 +2412,61 @@ class MainWindow(QMainWindow):
     def refresh_local_state(self):
         folder = self._local_base()
         running = self.local.running()
-        show = running or local_server.find_jar(folder) is not None
-        for w in (self.local_label, self._row_keys[self.local_label]):
+        cur = self.current_server()
+        show = running or local_server.find_jar(folder) is not None or bool(cur and cur.local_key)
+        for w in (self.local_label, self._row_keys[self.local_label], self.local_btn):
             w.setVisible(show)
-        if running:
-            self.local_label.setText(tr('<span style="color:#5fd38d">●</span> {local_name} running').format(local_name=self._local_name(self.local.key)))
+        key = self.local.key if running else self._local_key()
+        name = html.escape(self._local_name(key))
+        self.local_btn.setEnabled(not self._local_stopping)
+        if self._local_stopping:
+            self.local_label.setText(tr('<span style="color:#f5b83d">●</span> {name} is stopping…').format(name=name))
+            self.local_btn.setText(tr("Stopping…"))
+        elif running and self._local_since is not None:
+            secs = int(time.monotonic() - self._local_since)
+            phase = tr(LOCAL_PHASES[local_server.startup_phase()])
+            self.local_label.setText(tr('<span style="color:#f5b83d">●</span> {name} is starting · {phase} · {time}')
+                                     .format(name=name, phase=phase, time=f"{secs // 60}:{secs % 60:02d}"))
+            self.local_btn.setText(tr("Stop"))
+        elif running:
+            self.local_label.setText(tr('<span style="color:#5fd38d">●</span> {local_name} running').format(local_name=name))
+            self.local_btn.setText(tr("Stop"))
         elif self.local.crashed():
             if self.local.mongo.running():  # the server is gone; its database can go too
                 run_bg(self.local.mongo.stop)
-            self.local_label.setText(tr('<span style="color:#ef6b6b">●</span> local server stopped with '
-                                     "an error (☰ → Open local server log)"))
+            self.local_label.setText(tr('<span style="color:#ef6b6b">●</span> {name} stopped with an error · '
+                                     '<a href="log" style="color:#ef6b6b">open log</a>').format(name=name))
+            self.local_btn.setText(tr("Start"))
         else:
-            self.local_label.setText(tr('<span style="color:#9aa0b0">●</span> local server stopped '
-                                     "(☰ → Start local server)"))
+            self.local_label.setText(tr('<span style="color:#9aa0b0">●</span> {name} stopped').format(name=name))
+            self.local_btn.setText(tr("Start"))
+
+    def _watch_local(self):
+        """Every second while the local server starts: show its progress, and ask it as soon as
+        it could answer, so Start Game turns on right away instead of at the next 10 s check."""
+        if not self.local.running():
+            self._local_done_starting()
+            if self.local.crashed():
+                self.play_hint.setText(tr("The local server stopped while starting. The log says why."))
+            self.update_play_state()
+            return
+        self.refresh_local_state()
+        ticks = getattr(self, "_watch_ticks", 0) + 1
+        self._watch_ticks = ticks
+        if local_server.startup_phase() == local_server.READY or ticks % 3 == 0:
+            srv = next((s for s in self.cfg.servers() if s.local_key == self.local.key), None)
+            if srv:
+                run_bg(lambda: server.probe(srv), lambda st, n=srv.name: self._local_answered(n, st), owner=self)
+
+    def _local_answered(self, name: str, st: server.Status):
+        if self._local_since is not None:
+            self._show_status(name, st)
+
+    def _local_done_starting(self):
+        self._local_since = None
+        self.local_watch.stop()
+        self._set_busy(False)
+        self.refresh_local_state()
 
     def toggle_local_server(self):
         if self.local.running():
@@ -2435,10 +2511,15 @@ class MainWindow(QMainWindow):
             except local_server.LocalServerError as e:
                 self.play_hint.setText(tr('Local server: {e}').format(e=e))
                 return
+            self._local_since = time.monotonic()
+            self._watch_ticks = 0
+            self.local_watch.start()
+            self._set_busy(True)
             self._use_local_server(key)
             self.play_hint.setText(tr("Local server starting… the first start takes a minute. "
                                    "Start Game turns on once it answers."))
             self.refresh_local_state()
+            self.update_play_state()
         run_bg(lambda: local_server.problems(folder, java), checked, owner=self)
 
     def _use_local_server(self, key: str = "main"):
@@ -2489,8 +2570,12 @@ class MainWindow(QMainWindow):
             return
         self.play_hint.setText(tr("Stopping the local server…"))
         local = self.local
+        self._local_done_starting()
+        self._local_stopping = True
+        self.refresh_local_state()
 
         def done(_):
+            self._local_stopping = False
             self.play_hint.setText(tr("Local server stopped."))
             self.refresh_local_state()
             self.refresh_status()
@@ -2574,6 +2659,9 @@ class MainWindow(QMainWindow):
             self.play.setEnabled(True)
             if self.play_hint.text() == tr(OFFLINE_HINT):
                 self.play_hint.setText("")
+        elif self.current_server().local_key and self._local_since is not None:
+            self.play.setText(tr("Server is starting…"))
+            self.play.setEnabled(False)
         elif self.server_online is False:
             # The game would only end at a connection error; the status check runs every 10 s
             # and turns the button back on once the server answers.

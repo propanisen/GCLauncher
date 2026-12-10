@@ -185,8 +185,12 @@ PC** or *Settings → Local server* set one up on this PC. Each download shows a
    already installed; the launcher prefers that one. The *Check* section says what is still
    missing.
 
-Then select its tile and press **Start server** (or **☰ → Start local server**): it starts
-MongoDB, then the server, and **Start Game** turns on once the server answers. Closing the
+Then select its tile and press **Start server**, or **Start** in the *This PC* line of the status
+card (or **☰ → Start local server**): it starts MongoDB, then the server. While it starts, the
+*This PC* line shows the step it is at (Java, loading game data, login and game server) and the
+time so far, and the big button says *Server is starting…*. The launcher asks the server every
+second during this time, so **Start Game** turns on as soon as it answers. **Stop** in the same
+line stops it again; if it ends with an error, the line turns red with a link to its log. Closing the
 launcher stops the server cleanly (it saves), then MongoDB. *Start the local server when the
 launcher opens* does it automatically. **☰ → Open local server log** shows the server's
 `logs/latest.log`.
