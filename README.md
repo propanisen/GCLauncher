@@ -34,6 +34,9 @@ launcher reads your client's version and warns if it does not match the server's
   the original `Astrolabe.dll`. An interrupted session is repaired automatically on the next start.
 - **Verifiable patch** — downloads a checksum-verified release DLL, or uses your own locally
   built one. The DLL carries no server details; the launcher passes the address at runtime.
+- **Account pages on your server** — the login window's **Register now** and **Forgot password**
+  open your server's account page instead of HoYoverse's. On by default, nothing to set up
+  (see [Account pages](#account-pages)).
 - **Self-updating** — the AppImage checks GitHub releases and can replace itself.
 
 ## Requirements
@@ -83,8 +86,8 @@ python3 -m venv .venv
 3. **Patch** — leave *Settings → Patch* on *Verified release* to download a checksum-verified
    build, or build `ext.dll` yourself ([docs/build-patch.md](docs/build-patch.md)) and choose
    *Local file*.
-4. Create an account on your server's console (`account create <name>`), press **Launch**, and
-   log in with that name and any password.
+4. Press **Launch**. In the login window, **Register now** creates an account on your server
+   (or create one on the server console with `account create <name>`), then log in with it.
 
 The main window shows:
 
@@ -107,6 +110,25 @@ game fetch its security config normally instead. The patch
 the game's `Astrolabe.dll` and redirects the game's dispatch, login and SDK traffic to your
 server, swapping in your server's RSA keys so the client trusts it. GCLauncher wires these
 together, keeps the swap temporary, and never stores anything server-specific in the DLL.
+
+## Account pages
+
+**Register now** and **Forgot password** in the login window open a web page in the game's
+built-in browser, a separate program that the patch does not reach. Left alone it would load
+HoYoverse's account site. While the game runs, GCLauncher points that browser at a small proxy
+inside the launcher, and the proxy answers HoYoverse's account pages with your server's own
+account page (register, change password, delete account). Nothing goes to HoYoverse; other
+addresses pass through unchanged.
+
+- It needs no admin rights and touches nothing outside the game's Wine prefix: the proxy setting
+  and a local certificate are written into the prefix's registry when you press **Launch** and
+  removed when the game closes (or on the next launcher start after a crash).
+- The certificate is made on your machine
+  (`~/.local/share/gclauncher/browser-ca`) and is only valid for HoYoverse's domains.
+- The very first launch creates the Wine prefix, so the redirect works from the second launch on.
+- Turn it off under *Settings → Game → Account pages*. The proxy's log is
+  `~/.local/state/gclauncher/browser-proxy.log`.
+- Needs a server with the account page (Grasscutter 7.2.0 from v7.2.0-26 on).
 
 ## Credits
 

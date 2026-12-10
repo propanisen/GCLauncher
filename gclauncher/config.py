@@ -32,6 +32,7 @@ DEFAULTS = {
     "patch_source": "release",  # release | file
     "patch_file": "",
     "background": "",
+    "browser_redirect": "1",  # in-game browser pages go to the server (see browser_proxy)
 }
 
 

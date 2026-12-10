@@ -4,13 +4,13 @@ build-backend = "hatchling.build"
 
 [project]
 name = "gclauncher"
-version = "0.4.3"
+version = "0.5.0"
 description = "A Linux launcher for Grasscutter-based Genshin Impact private servers"
 readme = "README.md"
 license = "GPL-3.0-or-later"
 requires-python = ">=3.10"
 authors = [{ name = "propanisen" }]
-dependencies = ["PySide6-Essentials>=6.6"]
+dependencies = ["PySide6-Essentials>=6.6", "cryptography>=42"]
 
 [project.urls]
 Homepage = "https://github.com/propanisen/GCLauncher"

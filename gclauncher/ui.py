@@ -17,13 +17,13 @@ from PySide6.QtCore import QByteArray, QObject, QRectF, QSize, Qt, QTimer, QUrl,
 from PySide6.QtGui import QDesktopServices, QFont, QIcon, QPainter, QPalette, QColor, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
-    QApplication, QComboBox, QDialog, QFileDialog, QFormLayout, QFrame, QHBoxLayout, QLabel,
+    QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QFrame, QHBoxLayout, QLabel,
     QGridLayout, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox,
     QPlainTextEdit, QProgressBar, QPushButton, QSpinBox, QStackedWidget, QToolButton, QVBoxLayout, QWidget,
 )
 from shiboken6 import isValid
 
-from . import APP_NAME, PATCH_REPO, __version__, news, paths, patch, runner, server, updater
+from . import APP_NAME, PATCH_REPO, __version__, browser_proxy, news, paths, patch, runner, server, updater
 from .config import Config, Server
 
 REPO_URL = f"https://github.com/{updater.LAUNCHER_REPO}"
@@ -472,6 +472,16 @@ class SettingsDialog(QDialog):
         self.prefix = QLineEdit()
         v.addLayout(self._with_browse(self.prefix, folder=True))
         v.addWidget(QLabel("Where Proton keeps its Windows environment for the game.", objectName="muted"))
+
+        self._section(v, "Account pages")
+        self.browser_redirect = QCheckBox("Open “Register now” and “Forgot password” on the server")
+        v.addWidget(self.browser_redirect)
+        note = QLabel("While the game runs, the in-game browser is routed through the launcher, so these "
+                      "links show the server's account page instead of HoYoverse's. Needs no admin "
+                      "rights; everything is set up only inside the Wine prefix and removed when the "
+                      "game closes.", objectName="muted")
+        note.setWordWrap(True)
+        v.addWidget(note)
         v.addStretch()
         return w
 
@@ -584,6 +594,7 @@ class SettingsDialog(QDialog):
         self.background.setText(c.get("background"))
         self.game_dir.setText(c.get("game_dir"))
         self.prefix.setText(str(c.prefix))
+        self.browser_redirect.setChecked(c.get("browser_redirect") != "0")
         self.proton.setCurrentText(c.get("proton") or AUTO_PROTON)
         idx = self.patch_source.findData(c.get("patch_source"))
         self.patch_source.setCurrentIndex(max(idx, 0))
@@ -597,6 +608,7 @@ class SettingsDialog(QDialog):
         proton = self.proton.currentText().strip()
         c.set("proton", "" if proton == AUTO_PROTON else proton)  # empty = automatic
         c.set("prefix", self.prefix.text().strip())
+        c.set("browser_redirect", "1" if self.browser_redirect.isChecked() else "0")
         c.set("game_dir", self.game_dir.text().strip())
         c.set("patch_source", self.patch_source.currentData())
         c.set("patch_file", self.patch_file.text().strip())
@@ -756,6 +768,7 @@ class MainWindow(QMainWindow):
         self.progress.connect(lambda m: self.play_hint.setText(m))
         self.cfg = cfg
         self.proc: subprocess.Popen | None = None
+        self.browser_session: browser_proxy.Session | None = None
         self.patch_info: patch.PatchInfo | None = None
         self.server_version = ""
         self.server_online: bool | None = None  # None until the first status check answers
@@ -1194,6 +1207,13 @@ class MainWindow(QMainWindow):
         if gd and patch.is_applied(gd):
             patch.restore(gd)
             self.play_hint.setText("Restored original files from an interrupted session.")
+        # A crash can leave the in-game browser pointed at a proxy that no longer runs.
+        prefix = self.cfg.prefix
+        if not browser_proxy.wine_running(prefix):
+            try:
+                browser_proxy.uninstall(prefix)
+            except Exception as e:  # noqa: BLE001 - never block the launcher on this
+                browser_proxy.log(f"cleanup at start failed: {e}")
 
     # -- patch -------------------------------------------------------------------
     def load_patch(self, online: bool):
@@ -1287,17 +1307,39 @@ class MainWindow(QMainWindow):
             self._launch_failed,
         )
 
+    def _start_browser_redirect(self, srv) -> str:
+        """Route the in-game browser to the server; returns a note for the hint line."""
+        if self.cfg.get("browser_redirect") == "0":
+            return ""
+        try:
+            self.browser_session = browser_proxy.Session(self.cfg.prefix, srv.base_url, srv.host)
+            return ""
+        except browser_proxy.ProxyError as e:
+            browser_proxy.log(f"not started: {e}")
+            return f" · account pages: {e}"
+        except Exception as e:  # noqa: BLE001 - the game still runs without it
+            browser_proxy.log(f"not started: {e!r}")
+            return " · account pages not redirected (see browser-proxy.log)"
+
+    def _stop_browser_redirect(self):
+        session, self.browser_session = self.browser_session, None
+        if session:
+            run_bg(lambda: session.close())
+
     def _do_launch(self, srv, gd, exe, proton):
+        note = ""
         try:
             patch.apply(gd, self.patch_info, srv.address)
+            note = self._start_browser_redirect(srv)
             self.proc = runner.launch(self.cfg, srv, exe, proton)
         except Exception as e:  # noqa: BLE001
             patch.restore(gd)
+            self._stop_browser_redirect()
             self._launch_failed(str(e))
             return
         self._set_busy(False)
         self.play.setText("Running")
-        self.play_hint.setText(f"Connected to {srv.name} · log: {paths.GAME_LOG}")
+        self.play_hint.setText(f"Connected to {srv.name} · log: {paths.GAME_LOG}{note}")
         self.proc_timer.start()
 
     def _launch_failed(self, msg: str):
@@ -1312,6 +1354,7 @@ class MainWindow(QMainWindow):
             self.proc_timer.stop()
             self._set_busy(False)
             restored = patch.restore(self.cfg.game_dir) if self.cfg.game_dir else False
+            self._stop_browser_redirect()
             self.play_hint.setText(f"Game exited (code {code})" + (" · original files restored" if restored else ""))
             self.update_play_state()
 
