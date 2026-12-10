@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 6 118 118" width="512" height="512">
+  <!-- GCLauncher logo: a grass-green lawn mower ("Grasscutter") with a four-point sparkle. -->
+  <defs>
+    <linearGradient id="au" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#e8a52a"/></linearGradient>
+    <linearGradient id="au2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d99a24"/><stop offset="1" stop-color="#a8701a"/></linearGradient>
+    <linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fe0a0"/><stop offset="1" stop-color="#22a06a"/></linearGradient>
+    <linearGradient id="grd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2fae74"/><stop offset="1" stop-color="#15744c"/></linearGradient>
+  </defs>
+  <path d="M46 70 L26 22" fill="none" stroke="url(#au2)" stroke-width="9" stroke-linecap="round"/>
+  <path d="M14 22 H34" fill="none" stroke="url(#au2)" stroke-width="10" stroke-linecap="round"/>
+  <path d="M24 72 H96 C108 72 116 80 116 90 V94 H20 V78 C20 74 22 72 24 72Z" fill="url(#gr)"/>
+  <path d="M20 88 H116 V94 H20Z" fill="url(#grd)"/>
+  <rect x="48" y="52" width="40" height="22" rx="10" fill="url(#au)"/>
+  <circle cx="36" cy="100" r="15" fill="#1f2a24"/><circle cx="36" cy="100" r="7" fill="url(#au)"/>
+  <circle cx="98" cy="101" r="12" fill="#1f2a24"/><circle cx="98" cy="101" r="5.5" fill="url(#au)"/>
+  <path d="M104 60 l6 -16 l3 16z" fill="url(#gr)" transform="rotate(20 108 52)"/>
+  <path d="M114 66 l5 -11 l2 11z" fill="url(#gr)" transform="rotate(35 117 60)"/>
+  <path d="M105 14 C105.6 20.5 108.5 23.4 116 25 C108.5 25.6 105.6 28.5 105 36 C104.4 28.5 101.5 25.6 94 25 C101.5 23.4 104.4 20.5 105 14Z" fill="url(#au)"/>
+</svg>

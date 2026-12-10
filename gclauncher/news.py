@@ -19,6 +19,10 @@ ANDROID_REPO = "propanisen/Grasscutter-Android"
 SOURCES = (("Server", SERVER_REPO), ("Android", ANDROID_REPO), ("Launcher", updater.LAUNCHER_REPO))
 CACHE = paths.CACHE_DIR / "news.json"
 PER_SOURCE = 5
+STORY_URL = f"https://raw.githubusercontent.com/{SERVER_REPO}/main/docs/story.md"
+STATUS_PAGE = f"https://github.com/{SERVER_REPO}/blob/main/docs/status.md"
+STORY_CACHE = paths.CACHE_DIR / "story.txt"
+_STORY_LINE = re.compile(r"Main story works up to:\s*\*\*(.+?)\*\*")
 
 
 @dataclass
@@ -140,3 +144,28 @@ def pick(items: list[NewsItem], count: int = 5) -> list[NewsItem]:
         if i not in chosen:
             chosen.append(i)
     return sorted(chosen[:count], key=lambda i: i.date, reverse=True)
+
+
+def parse_story(markdown: str) -> str:
+    """The quest named in the "Main story works up to: **...**" line of docs/story.md."""
+    m = _STORY_LINE.search(markdown or "")
+    return m.group(1).strip().strip("\u201c\u201d\"") if m else ""
+
+
+def fetch_story() -> str:
+    """How far the main story is tested on the server; cached, "" if never known."""
+    try:
+        quest = parse_story(updater._get(STORY_URL, timeout=15).decode("utf-8", "replace"))
+        if quest:
+            STORY_CACHE.write_text(quest, encoding="utf-8")
+            return quest
+    except Exception:  # noqa: BLE001 - offline: use the last answer
+        pass
+    return cached_story()
+
+
+def cached_story() -> str:
+    try:
+        return STORY_CACHE.read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""

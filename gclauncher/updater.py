@@ -113,7 +113,11 @@ ICON_DST = Path.home() / ".local/share/icons/hicolor/256x256/apps/gclauncher.png
 
 
 def desktop_integrated() -> bool:
-    return DESKTOP.is_file()
+    """The menu entry exists and shows the current icon (it changed in 0.7.0)."""
+    try:
+        return DESKTOP.is_file() and ICON_DST.read_bytes() == paths.ICON.read_bytes()
+    except OSError:
+        return False
 
 
 def integrate_desktop() -> None:

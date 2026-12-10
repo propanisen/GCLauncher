@@ -36,13 +36,16 @@ DEFAULTS = {
     "prefix": str(paths.DEFAULT_PREFIX),
     "patch_source": "release",  # release | file
     "patch_file": "",
-    "background": "",
+    "background": "",  # own picture; empty = changing pictures (see wallpapers) or the bundled one
+    "background_online": "1",  # a new picture from Konachan on every start
+    "background_nsfw": "0",
     "browser_redirect": "1",  # in-game browser pages go to the server (see browser_proxy)
     "accent": "",  # colour of the launch button and highlights; empty = gold
     "active_profile": "",
     "local_server_dir": str(paths.DATA_DIR / "server"),
     "java": "java",
     "local_server_autostart": "0",  # start the local server with the launcher
+    "android_mirror": "",  # folder with the Android game data the local server shares
     "setup_done": "0",  # the first-run assistant was finished (or the setup predates it)
 }
 
@@ -51,11 +54,24 @@ PROFILE_KEYS = ("game_dir", "active_server", "proton", "prefix", "patch_source",
                 "browser_redirect")
 
 
+LOCAL_HOSTS = ("127.0.0.1", "localhost")
+
+
 @dataclass
 class Server:
     name: str
     host: str
     port: int = 8088
+    # A server on this PC that the launcher runs: "main" for the one in local_server_dir, else
+    # the folder name of a further one (see local_server.create_instance). Empty for others.
+    local: str = ""
+
+    @property
+    def local_key(self) -> str:
+        if self.local:
+            return self.local
+        # Entries made before there were several local servers: the one at 127.0.0.1:8088.
+        return "main" if self.host in LOCAL_HOSTS and self.port == 8088 else ""
 
     @property
     def address(self) -> str:
@@ -104,7 +120,8 @@ class Config:
                     port = int(s.get("port", "8088"))
                 except ValueError:
                     port = 8088
-                out.append(Server(sec[len(SERVER_PREFIX):], s.get("host", "127.0.0.1"), port))
+                out.append(Server(sec[len(SERVER_PREFIX):], s.get("host", "127.0.0.1"), port,
+                                  s.get("local", "")))
         return out
 
     def server(self, name: str) -> Server | None:
@@ -121,6 +138,10 @@ class Config:
             self._cp.add_section(sec)
         self._cp[sec]["host"] = server.host
         self._cp[sec]["port"] = str(server.port)
+        if server.local:
+            self._cp[sec]["local"] = server.local
+        else:
+            self._cp.remove_option(sec, "local")
 
     def remove_server(self, name: str) -> None:
         self._cp.remove_section(SERVER_PREFIX + name)

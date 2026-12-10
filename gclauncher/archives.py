@@ -1,10 +1,16 @@
-"""Download a file with a known SHA-256 and unpack .zip / .tar.gz archives safely."""
+"""Download a file with a known SHA-256 and unpack .zip / .tar.gz archives safely.
+
+Long downloads report their progress through a `tick(fraction, detail)` callback: fraction is
+0..1 (or None while the size is unknown, e.g. while unpacking) and detail is a short line such
+as "63 of 110 MB · 8.4 MB/s · 6 s left".
+"""
 
 from __future__ import annotations
 
 import hashlib
 import shutil
 import tarfile
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -16,20 +22,56 @@ class ArchiveError(RuntimeError):
     pass
 
 
-def download(url: str, sha256: str, name: str | None = None) -> Path:
-    """Download into the cache folder and check the checksum; returns the file."""
-    paths.CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    tmp = paths.CACHE_DIR / (name or url.rsplit("/", 1)[-1])
+def _mb(n: float) -> str:
+    return f"{n / 1e6:.0f}" if n >= 10e6 else f"{n / 1e6:.1f}"
+
+
+class Meter:
+    """Turns byte counts into tick() calls, at most a few per second."""
+
+    def __init__(self, tick=None, total: int = 0):
+        self.tick = tick
+        self.total = total
+        self.done = 0
+        self.start = time.monotonic()
+        self._last = 0.0
+
+    def add(self, n: int) -> None:
+        self.done += n
+        now = time.monotonic()
+        if not self.tick or (now - self._last < 0.25 and self.done < self.total):
+            return
+        self._last = now
+        speed = self.done / max(now - self.start, 1e-3)
+        if self.total:
+            left = (self.total - self.done) / speed if speed > 0 else 0
+            eta = f" · {left:.0f} s left" if left < 120 else f" · {left / 60:.0f} min left"
+            self.tick(min(self.done / self.total, 1.0),
+                      f"{_mb(self.done)} of {_mb(self.total)} MB · {speed / 1e6:.1f} MB/s{eta}")
+        else:
+            self.tick(None, f"{_mb(self.done)} MB · {speed / 1e6:.1f} MB/s")
+
+
+def fetch(url: str, dest: Path, tick=None, sha256: str = "") -> Path:
+    """Download url to dest, optionally checking the SHA-256; reports through tick."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
     h = hashlib.sha256()
     with urllib.request.urlopen(urllib.request.Request(url, headers=updater.UA), timeout=60) as r, \
-            tmp.open("wb") as f:
-        while chunk := r.read(1 << 20):
+            dest.open("wb") as f:
+        meter = Meter(tick, int(r.headers.get("Content-Length") or 0))
+        while chunk := r.read(1 << 18):
             h.update(chunk)
             f.write(chunk)
-    if h.hexdigest().lower() != sha256.lower():
-        tmp.unlink(missing_ok=True)
-        raise ArchiveError(f"checksum mismatch for {tmp.name}")
-    return tmp
+            meter.add(len(chunk))
+    if sha256 and h.hexdigest().lower() != sha256.lower():
+        dest.unlink(missing_ok=True)
+        raise ArchiveError(f"checksum mismatch for {dest.name}")
+    return dest
+
+
+def download(url: str, sha256: str, name: str | None = None, tick=None) -> Path:
+    """Download into the cache folder and check the checksum; returns the file."""
+    return fetch(url, paths.CACHE_DIR / (name or url.rsplit("/", 1)[-1]), tick, sha256)
 
 
 def unpack(archive: Path, dest: Path) -> None:
@@ -46,12 +88,14 @@ def unpack(archive: Path, dest: Path) -> None:
             t.extractall(dest, filter="data")
 
 
-def install(url: str, sha256: str, home: Path, progress=None, label: str = "") -> None:
+def install(url: str, sha256: str, home: Path, progress=None, label: str = "", tick=None) -> None:
     """Download, unpack next to `home`, then swap it in, so a failed update keeps the old copy."""
     say = progress or (lambda _m: None)
     say(f"Downloading {label}…")
-    archive = download(url, sha256)
+    archive = download(url, sha256, tick=tick)
     say(f"Unpacking {label}…")
+    if tick:
+        tick(None, "Unpacking…")
     staging = home.with_name(home.name + ".new")
     shutil.rmtree(staging, ignore_errors=True)
     try:

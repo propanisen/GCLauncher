@@ -26,9 +26,12 @@ launcher reads your client's version and warns if it does not match the server's
 ## What it does
 
 - **Setup assistant** — on the first start it finds the game, sets up the server (yours or one
-  on this PC) and the patch in a few clicks.
-- **Server profiles** — store several servers (`host:port`) in a plain `config.ini`; see each
-  one's live status, ping and game version.
+  on this PC), the Android game data if you want it, and the patch. Next only turns on once a
+  step is complete, and every download shows its progress.
+- **Servers at a glance** — every saved server is a tile on the left with an online dot; the
+  headline shows the game version, the newest server release and how far the story works.
+- **Several servers on this PC** — each with its own accounts and world, all sharing one download
+  of the server, resource pack, MongoDB and Java (see [Local server](#local-server)).
 - **One-click play** — launches the game through [umu](https://github.com/Open-Wine-Components/umu-launcher)
   with [dwproton](https://dawn.wine/dawn-winery/dwproton), applying the Linux fixes current
   game versions need.
@@ -44,7 +47,9 @@ launcher reads your client's version and warns if it does not match the server's
   (see [Local server](#local-server)).
 - **Profiles** — save complete game setups (game folder, prefix, Proton, patch, server) and switch
   between them.
-- **Themes** — your own background image and an accent colour for the buttons.
+- **Changing backgrounds** — a new Genshin Impact picture from Konachan on every start (safe
+  pictures only unless you allow NSFW), the last 10 kept for offline use; or your own picture.
+  An accent colour for the buttons.
 - **Self-updating** — the AppImage checks GitHub releases and can replace itself.
 
 ## Requirements
@@ -87,36 +92,57 @@ python3 -m venv .venv
 
 ## First-run setup
 
-On the first start a **setup assistant** walks you through everything:
+On the first start a **setup assistant** walks you through everything. The steps are listed on
+its left; **Next** stays off until a step is complete, and the line next to it says what is
+still missing.
 
-1. **Game** — it searches your home folder, mounted drives and Wine prefixes for
-   `GenshinImpact.exe` (network shares are skipped) and shows what it found with the game
-   version. Pick one or choose the folder yourself.
+1. **Game folder** — it searches your home folder, mounted drives and Wine prefixes for
+   `GenshinImpact.exe` (network shares are skipped) and lists what it found with the game
+   version; versions other than 7.2.0 are marked. Pick one or choose the folder yourself.
 2. **Server** — either *I have a server*: enter its address and port (Grasscutter's default is
    `8088`) and test the connection; or *Set up a server on this PC*: **Download everything**
-   fetches the server, resources, MongoDB and, if needed, Java (see [Local server](#local-server)).
-3. **Patch** — the checksum-verified release (recommended) or your own `ext.dll`
+   fetches the server, the resource pack, MongoDB and, if needed, Java, each with a progress bar
+   (see [Local server](#local-server)).
+3. **Android data** (only for a server on this PC, optional) — if you also play with the
+   [Android app](https://github.com/propanisen/Grasscutter-Android), choose the folder with the
+   Android game data and phones download it from this PC
+   (see [Android game data](#android-game-data)).
+4. **Client patch** — the checksum-verified release (recommended) or your own `ext.dll`
    ([docs/build-patch.md](docs/build-patch.md)).
-4. **Finish** saves it all. Press **Launch**; in the login window, **Register now** creates an
+5. **Finish** saves it all. Press **Start Game**; in the login window, **Register now** creates an
    account on your server, then log in with it. The launcher never asks for your login.
 
 Run the assistant again any time from *Settings → General*. Everything it sets can also be
 changed one by one under ⚙.
 
-The main window shows:
+## The main window
 
-- **News** — the latest releases of the server, the Android app and the launcher (for a project
-  without releases, its latest commits); click one to read it on GitHub. It shows the last list
-  it got when GitHub cannot be reached.
-- **Status** — the selected server (online, ping, game version, players), the game folder, the
-  patch and the Proton build, plus the active profile and the local server when you use them.
-  ＋ and ✎ next to the server list add or edit a server directly.
-- **Side bar** — open the game folder, the game log, and the server's account page in your
-  browser (create an account, change the password).
-- **☰ next to Launch** — quick actions: update the patch, restore the original game files after
-  a crash, download or update dwproton, clear the in-game browser cache, switch the profile,
-  open the account page, start or stop the local server, and open the game folder, logs, Wine
-  prefix or config folder.
+- **Left** — your saved servers as tiles (with your game's icon and a green or red dot), **＋**
+  to add a server by its address or make a **new server on this PC**, the number of saved
+  servers, ⚙ settings and the launcher version. Right-click a tile to edit or remove it.
+- **Headline** — the game version, the newest server release, how far the main story is tested
+  in the game (from the server's [story page](https://github.com/propanisen/Grasscutter/blob/main/docs/story.md)),
+  and the selected server's status. **What works** opens the server's status page; the picture
+  button shows the next background.
+- **News** — a large card with the newest releases of the server, the Android app and the
+  launcher in turn, and tabs (*All*, *Server*, *Launcher*, *Android*) for the rest; click one to
+  read it on GitHub. It shows the last list it got when GitHub cannot be reached.
+- **Right** — links to the projects on GitHub (server, launcher, Android app, resource pack,
+  client patch, issues) and to your server's account page.
+- **Status** — the game folder, the patch, the Proton build, the active profile and the local
+  server. **Start Game** starts the game; for a server on this PC that is not running it says
+  **Start server** first.
+- **☰ next to Start Game** — quick actions: update the patch, restore the original game files
+  after a crash, download or update dwproton, clear the in-game browser cache, add, edit or
+  remove a server, switch the profile, open the account page, start or stop the local server,
+  and open the game folder, logs, Wine prefix or config folder.
+- **Background** — a new picture tagged *genshin_impact* from [Konachan](https://konachan.net) on
+  every start; the source is linked in the corner. Safe mode (the default) uses konachan.net,
+  asks only for pictures rated safe and also skips pictures tagged as revealing. *Settings →
+  General → Allow NSFW pictures* switches to konachan.com without a filter. The launcher keeps
+  the last 10 pictures in `~/.cache/gclauncher/backgrounds` and shows them in turn, so it still
+  changes without internet; with none saved it shows its own night-meadow picture. Turn it off
+  or pick your own picture under *Settings → General*.
 
 Every setting is behind the ⚙ button: *General* (background, accent colour), *Game*,
 *Profiles*, *Servers*, *Local server*, *Compatibility* (Proton), *Patch* and *About*.
@@ -130,7 +156,8 @@ the local server are the same for every profile.
 
 ## Local server
 
-For playing without a separate server machine, *Settings → Local server* sets one up on this PC:
+For playing without a separate server machine, the setup assistant, **＋ → New server on this
+PC** or *Settings → Local server* set one up on this PC. Each download shows a progress bar:
 
 1. **Download server** fetches the latest
    [Grasscutter 7.2.0](https://github.com/propanisen/Grasscutter) release, checks its SHA-256 and
@@ -150,10 +177,33 @@ For playing without a separate server machine, *Settings → Local server* sets 
    already installed; the launcher prefers that one. The *Check* section says what is still
    missing.
 
-Then **☰ → Start local server**: it starts MongoDB, then the server. The launcher adds a server entry *This PC* (`127.0.0.1:8088`),
-selects it, and Launch turns on once the server answers (the first start takes a minute). Closing
-the launcher stops the server cleanly (it saves), then MongoDB. *Start the local server when the launcher opens* does it
-automatically. **☰ → Open local server log** shows the server's `logs/latest.log`.
+Then select its tile and press **Start server** (or **☰ → Start local server**): it starts
+MongoDB, then the server, and **Start Game** turns on once the server answers. Closing the
+launcher stops the server cleanly (it saves), then MongoDB. *Start the local server when the
+launcher opens* does it automatically. **☰ → Open local server log** shows the server's
+`logs/latest.log`.
+
+### Several servers on this PC
+
+**＋ → New server on this PC** makes another one, for example a second world to try something.
+Nothing is downloaded again: all servers on this PC share the server release, the resource pack,
+MongoDB and Java. A further server is a small folder in `~/.local/share/gclauncher/servers/`
+(about 100 KB) whose `config.json` points at the shared files, and it keeps its accounts and
+world in a database of its own in the same MongoDB. One of them runs at a time; starting
+another stops the running one first. Removing a further server deletes its folder; its database
+stays.
+
+### Android game data
+
+The [Android app](https://github.com/propanisen/Grasscutter-Android) downloads about 78 GB of
+game data after the first login. If you have these files in a folder (see the
+[mirror guide](https://github.com/propanisen/Grasscutter/blob/main/tools/android-mirror-7.2.0/README.md)),
+choose it in the setup assistant or under *Settings → Local server → Android data*; phones then
+download from this PC. When the local server starts, the launcher sets `server.http.mirrorPath`
+in its `config.json` and, because phones cannot reach `127.0.0.1`, also sets the access
+addresses to this PC's address in your network (only where they are still `127.0.0.1` or were
+set by the launcher before). Phones must reach this PC: open TCP `8088` and UDP `22101` in the
+firewall.
 
 ### The first start is slower
 
@@ -195,7 +245,7 @@ account page (register, change password, delete account). Nothing goes to HoYove
 addresses pass through unchanged.
 
 - It needs no admin rights and touches nothing outside the game's Wine prefix: the proxy setting
-  and a local certificate are written into the prefix's registry when you press **Launch** and
+  and a local certificate are written into the prefix's registry when you press **Start Game** and
   removed when the game closes (or on the next launcher start after a crash).
 - The certificate is made on your machine
   (`~/.local/share/gclauncher/browser-ca`) and is only valid for HoYoverse's domains.
@@ -220,10 +270,11 @@ addresses pass through unchanged.
 - [xsobhi/genshin-7.1-linux-fix](https://github.com/xsobhi/genshin-7.1-linux-fix) — the
   analysis behind the anti-cheat/timeout workaround.
 
-The default background, an illustration by andsproject
-(Pixabay image 8435340), comes from [Pixabay](https://pixabay.com/) and is used under the
-[Pixabay Content License](https://pixabay.com/service/license-summary/), not under the GPL. The
-icons are original and ship under the project's license. No game assets are included.
+The logo (a lawn mower: a grass cutter), the default night-meadow background and the icons are
+original and ship under the project's license. No game assets are included: the game icon on
+the server tiles is read at run time from your own `GenshinImpact.exe`, and the changing
+backgrounds are loaded from [Konachan](https://konachan.net) at run time and belong to their
+artists; neither is part of the launcher.
 
 ## License
 

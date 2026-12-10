@@ -37,7 +37,7 @@ def installed_version() -> str | None:
     return exe.parent.parent.name if exe else None  # e.g. jdk-21.0.13.1+2-jre
 
 
-def download(progress=None) -> str:
+def download(progress=None, tick=None) -> str:
     """Download and unpack the latest Temurin 21 JRE; returns its version."""
     arch = {"x86_64": "x64", "amd64": "x64", "aarch64": "aarch64", "arm64": "aarch64"}.get(
         platform.machine().lower())
@@ -52,7 +52,8 @@ def download(progress=None) -> str:
     version = a.get("release_name") or a["version"]["semver"]
     if installed_version() and installed_version().startswith(version):
         return version
-    archives.install(pkg["link"], pkg["checksum"], HOME, progress, f"Java {a['version']['semver']}")
+    archives.install(pkg["link"], pkg["checksum"], HOME, progress, f"Java {a['version']['semver']}",
+                     tick)
     exe = java_path()
     if not exe:
         raise JavaError("the Java download contains no java executable")

@@ -7,7 +7,7 @@ from . import APP_ID
 
 # Assets shipped inside the package (background, icon).
 ASSETS = Path(__file__).resolve().parent / "assets"
-BACKGROUND = ASSETS / "background.png"
+BACKGROUND = ASSETS / "background.svg"
 ICON = ASSETS / "icon.png"
 
 

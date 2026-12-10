@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "gclauncher"
-version = "0.6.0"
+version = "0.7.0"
 description = "A Linux launcher for Grasscutter-based Genshin Impact private servers"
 readme = "README.md"
 license = "GPL-3.0-or-later"
@@ -21,4 +21,4 @@ gclauncher = "gclauncher.ui:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["gclauncher"]
-artifacts = ["gclauncher/assets/*.png"]
+artifacts = ["gclauncher/assets/*.png", "gclauncher/assets/*.svg"]

@@ -99,7 +99,7 @@ def installed_version() -> str | None:
     return exe.parent.parent.name.rsplit("-", 1)[-1] if exe else None
 
 
-def download(progress=None) -> str:
+def download(progress=None, tick=None) -> str:
     """Download and unpack MongoDB into HOME; returns the version. Old versions are removed."""
     say = progress or (lambda _m: None)
     if platform.machine().lower() not in ("x86_64", "amd64"):
@@ -108,7 +108,7 @@ def download(progress=None) -> str:
     version, url, want = find_release(index, target())
     if installed_version() == version:
         return version
-    archives.install(url, want, HOME, say, f"MongoDB {version}")
+    archives.install(url, want, HOME, say, f"MongoDB {version}", tick)
     exe = mongod_path()
     if not exe:
         raise MongoError("the MongoDB download contains no mongod")

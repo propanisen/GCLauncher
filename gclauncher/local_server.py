@@ -26,6 +26,7 @@ RESOURCE_ZIP = "https://github.com/propanisen/Grasscutter-Resource/archive/refs/
 _ZIP_MARK = ".gclauncher-zip"  # resources/ came from the zip, so the launcher may replace it
 SETUP_GUIDE = f"https://github.com/{SERVER_REPO}/blob/main/docs/setup.md"
 DEFAULT_DIR = paths.DATA_DIR / "server"
+INSTANCES = paths.DATA_DIR / "servers"  # further servers on this PC, sharing DEFAULT_DIR's files
 LOG = paths.STATE_DIR / "local-server.log"  # console output; the server's own log is logs/latest.log
 JAVA_OPTS = ["-Xms2g", "-Xmx6g"]  # the same as the release's start.sh
 DISPATCH_PORT = 8088
@@ -111,7 +112,7 @@ def latest_release() -> dict:
     return json.loads(updater._get(f"https://api.github.com/repos/{SERVER_REPO}/releases/latest"))
 
 
-def download_server(folder: Path, progress=None) -> str:
+def download_server(folder: Path, progress=None, tick=None) -> str:
     """Download the latest server zip, check its SHA-256 and unpack it into `folder`.
 
     Files the server writes itself (config.json, resources/, logs) are not in the zip and stay.
@@ -131,11 +132,13 @@ def download_server(folder: Path, progress=None) -> str:
 
     say(f"Downloading {zip_name}…")
     try:
-        tmp = archives.download(assets[zip_name], want, zip_name)
+        tmp = archives.download(assets[zip_name], want, zip_name, tick)
     except archives.ArchiveError as e:
         raise LocalServerError(str(e)) from e
 
     say("Unpacking the server…")
+    if tick:
+        tick(None, "Unpacking…")
     _unzip_stripped(tmp, folder)  # the zip's top folder is grasscutter-7.2.0-N/
     for script in folder.glob("*.sh"):
         script.chmod(0o755)
@@ -143,7 +146,7 @@ def download_server(folder: Path, progress=None) -> str:
     return rel.get("tag_name", "")
 
 
-def download_resources(folder: Path, progress=None) -> None:
+def download_resources(folder: Path, progress=None, tick=None) -> None:
     """Get the resource pack into folder/resources: with git when installed (updates are small),
     else as a zip from GitHub (Windows usually has no git)."""
     say = progress or (lambda _m: None)
@@ -151,7 +154,7 @@ def download_resources(folder: Path, progress=None) -> None:
     git = shutil.which("git")
     if (res / ".git").is_dir() and git:
         say("Updating the resource pack…")
-        _run_git([git, "-C", str(res), "pull", "--ff-only"])
+        _run_git([git, "-C", str(res), "pull", "--ff-only", "--progress"], tick)
         return
     if res.exists() and any(res.iterdir()) and not (res / _ZIP_MARK).exists():
         raise LocalServerError(f"{res} already has files the launcher did not put there; "
@@ -160,16 +163,15 @@ def download_resources(folder: Path, progress=None) -> None:
     if git:
         say("Downloading the resource pack (about 500 MB, 3 GB on disk)…")
         shutil.rmtree(res, ignore_errors=True)
-        _run_git([git, "clone", "--depth", "1", RESOURCE_REPO, str(res)])
+        _run_git([git, "clone", "--depth", "1", "--progress", RESOURCE_REPO, str(res)], tick)
         return
     say("Downloading the resource pack (about 500 MB, 3 GB on disk)…")
     paths.CACHE_DIR.mkdir(parents=True, exist_ok=True)
     tmp = paths.CACHE_DIR / "Grasscutter-Resource.zip"
-    with updater.urllib.request.urlopen(
-            updater.urllib.request.Request(RESOURCE_ZIP, headers=updater.UA), timeout=60) as r, \
-            tmp.open("wb") as f:
-        shutil.copyfileobj(r, f, 1 << 20)
+    archives.fetch(RESOURCE_ZIP, tmp, tick)
     say("Unpacking the resource pack…")
+    if tick:
+        tick(None, "Unpacking…")
     staging = folder / "resources.new"
     shutil.rmtree(staging, ignore_errors=True)
     _unzip_stripped(tmp, staging)
@@ -179,11 +181,43 @@ def download_resources(folder: Path, progress=None) -> None:
     staging.rename(res)
 
 
-def _run_git(cmd: list[str]) -> None:
-    out = subprocess.run(cmd, capture_output=True, text=True, **mongodb._quiet())
-    if out.returncode != 0:
-        text = (out.stderr or out.stdout).strip()
-        raise LocalServerError(text.splitlines()[-1] if text else "git failed")
+# git's --progress lines, e.g. "Receiving objects:  45% (123/456), 120.50 MiB | 8.00 MiB/s"
+_GIT_STAGES = {"Receiving objects": (0.0, 0.85, "Downloading"), "Resolving deltas": (0.85, 0.05, "Resolving"),
+               "Updating files": (0.9, 0.1, "Writing files")}
+_GIT_LINE = re.compile(r"(Receiving objects|Resolving deltas|Updating files):\s+(\d+)%[^,]*(?:,\s*(.*))?")
+
+
+def git_progress(line: str) -> tuple[float, str] | None:
+    """(overall fraction, detail) for one git progress line, or None."""
+    m = _GIT_LINE.search(line)
+    if not m:
+        return None
+    start, span, label = _GIT_STAGES[m.group(1)]
+    pct = int(m.group(2))
+    extra = (m.group(3) or "").replace("done.", "").replace("|", "·").strip(" ,")
+    return start + span * pct / 100, f"{label} {pct}%" + (f" · {extra}" if extra else "")
+
+
+def _run_git(cmd: list[str], tick=None) -> None:
+    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                            **mongodb._quiet())
+    tail, buf, last = [], b"", 0.0
+    while chunk := proc.stderr.read(256):
+        buf += chunk
+        *lines, buf = re.split(rb"[\r\n]", buf)
+        for raw in lines:
+            line = raw.decode(errors="replace").strip()
+            if not line:
+                continue
+            tail = (tail + [line])[-5:]
+            step = git_progress(line)
+            now = time.monotonic()
+            if step and tick and now - last > 0.25:
+                last = now
+                tick(*step)
+    if proc.wait() != 0:
+        text = [t for t in tail if not git_progress(t)] or tail
+        raise LocalServerError(text[-1] if text else "git failed")
 
 
 def _unzip_stripped(archive: Path, dest: Path) -> None:
@@ -203,6 +237,125 @@ def _unzip_stripped(archive: Path, dest: Path) -> None:
                 shutil.copyfileobj(src, dst)
 
 
+# -- settings in the server's config.json ------------------------------------------------------
+
+_ADDRESS_MARK = ".gclauncher-address"  # the LAN address the launcher wrote, to update it later
+
+
+def lan_ip() -> str:
+    """This PC's address in the local network ("" if there is none). Sends nothing."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("192.0.2.1", 9))  # a documentation address; UDP connect only picks a route
+            ip = s.getsockname()[0]
+        return "" if ip.startswith("127.") else ip
+    except OSError:
+        return ""
+
+
+def apply_android(folder: Path, mirror: str) -> str:
+    """Point the server's Android download mirror at `mirror` ("" turns it off).
+
+    Phones reach the server over the network, so with a mirror the server also announces this
+    PC's LAN address instead of 127.0.0.1. Only addresses that are still 127.0.0.1 or that the
+    launcher wrote before are changed. Before the first start there is no config.json yet; then
+    only these keys are written and the server fills in the rest. Returns the address used.
+    """
+    cfg_file = folder / "config.json"
+    if not mirror and not cfg_file.is_file():
+        return ""
+    try:
+        data = json.loads(cfg_file.read_text(encoding="utf-8")) if cfg_file.is_file() else {}
+    except (OSError, ValueError) as e:
+        raise LocalServerError(f"cannot read {cfg_file}: {e}") from e
+    srv = data.setdefault("server", {})
+    http, game = srv.setdefault("http", {}), srv.setdefault("game", {})
+    changed = http.get("mirrorPath", "") != mirror
+    http["mirrorPath"] = mirror
+    ip = ""
+    if mirror:
+        ip = lan_ip()
+        mark = folder / _ADDRESS_MARK
+        ours = mark.read_text().strip() if mark.is_file() else ""
+        for part in (http, game):
+            if ip and part.get("accessAddress", "127.0.0.1") in ("127.0.0.1", "localhost", ours) \
+                    and part.get("accessAddress") != ip:
+                part["accessAddress"] = ip
+                changed = True
+        if ip:
+            mark.write_text(ip)
+    if changed:
+        folder.mkdir(parents=True, exist_ok=True)
+        cfg_file.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return ip
+
+
+# -- several servers on this PC ------------------------------------------------------------------
+# The first local server lives in the base folder (local_server_dir) with the jar, data/,
+# resources/ and cache/. Every further one is a small folder of its own: its config.json points
+# at the base folder's data, resources and cache, and it keeps its accounts and world in a
+# database of its own. Nothing is downloaded twice; only one of them runs at a time (port 8088).
+
+def instance_folder(base: Path, key: str) -> Path:
+    return base if key in ("", "main") else INSTANCES / key
+
+
+def database_name(key: str) -> str:
+    return "grasscutter" if key in ("", "main") else f"grasscutter_{key}"
+
+
+def _slug(name: str) -> str:
+    s = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:24] or "server"
+    slug, n = s, 2
+    while (INSTANCES / slug).exists() or slug == "main":
+        slug, n = f"{s}-{n}", n + 1
+    return slug
+
+
+def create_instance(base: Path, name: str) -> str:
+    """Make the folder of a further local server; returns its key."""
+    key = _slug(name)
+    folder = INSTANCES / key
+    folder.mkdir(parents=True)
+    base_cfg = base / "config.json"
+    if base_cfg.is_file():  # start from the base server's settings (it has the right "version")
+        shutil.copyfile(base_cfg, folder / "config.json")
+    apply_instance(folder, base, key)
+    # The GM Handbook (40 MB) is the same for all; share it where the system allows a link.
+    handbook = base / "GM Handbook"
+    if handbook.is_dir():
+        try:
+            (folder / "GM Handbook").symlink_to(handbook, target_is_directory=True)
+        except OSError:
+            pass  # e.g. Windows without the right to make links: the server writes its own
+    return key
+
+
+def apply_instance(folder: Path, base: Path, key: str) -> None:
+    """Point a further server's config.json at the shared files and its own database."""
+    if folder == base:
+        return
+    cfg_file = folder / "config.json"
+    try:
+        data = json.loads(cfg_file.read_text(encoding="utf-8")) if cfg_file.is_file() else {}
+    except (OSError, ValueError) as e:
+        raise LocalServerError(f"cannot read {cfg_file}: {e}") from e
+    fs = data.setdefault("folderStructure", {})
+    for name in ("resources", "data", "cache"):
+        fs[name] = (base / name).as_posix() + "/"
+    db = data.setdefault("databaseInfo", {})
+    for part in ("server", "game"):
+        db.setdefault(part, {})["collection"] = database_name(key)
+    cfg_file.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def remove_instance(key: str) -> None:
+    """Delete a further server's folder (its database stays in MongoDB)."""
+    if key in ("", "main"):
+        return
+    shutil.rmtree(INSTANCES / key, ignore_errors=True)
+
+
 # -- the running server ----------------------------------------------------------------------
 
 class LocalServer:
@@ -211,6 +364,7 @@ class LocalServer:
     def __init__(self):
         self.proc: subprocess.Popen | None = None
         self.mongo = mongodb.Mongo()
+        self.key = ""  # which local server runs ("main" or an instance key)
 
     def running(self) -> bool:
         return self.proc is not None and self.proc.poll() is None
@@ -219,15 +373,23 @@ class LocalServer:
         """True if the server ended by itself (not through stop()) with an error."""
         return self.proc is not None and self.proc.poll() not in (None, 0)
 
-    def start(self, folder: Path, java: str) -> None:
+    def start(self, base: Path, java: str, mirror: str | None = None, key: str = "main") -> None:
+        """Start MongoDB and local server `key` (the files are in `base`); `mirror` (if given) is
+        applied first, see apply_android."""
         if self.running():
             return
         java = resolve_java(java)
-        jar = find_jar(folder)
+        jar = find_jar(base)
         if not jar:
-            raise LocalServerError("no server jar in " + str(folder))
+            raise LocalServerError("no server jar in " + str(base))
+        folder = instance_folder(base, key)
+        if not folder.is_dir():
+            raise LocalServerError(f"the folder of this server is missing: {folder}")
+        apply_instance(folder, base, key)
         if port_open("127.0.0.1", DISPATCH_PORT):
             raise LocalServerError(f"port {DISPATCH_PORT} is already in use; is a server running?")
+        if mirror is not None:
+            apply_android(folder, mirror)
         try:
             self.mongo.start()  # no-op when another MongoDB already answers
         except mongodb.MongoError as e:
@@ -238,7 +400,7 @@ class LocalServer:
         log.flush()
         try:
             self.proc = subprocess.Popen(
-                [java, *JAVA_OPTS, "-jar", jar.name], cwd=folder,
+                [java, *JAVA_OPTS, "-jar", str(jar.resolve())], cwd=folder,
                 stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT,
                 **mongodb._own_group())
         except OSError as e:
@@ -246,6 +408,7 @@ class LocalServer:
             raise LocalServerError(f"could not start Java: {e}") from e
         finally:
             log.close()
+        self.key = key
 
     def stop(self, timeout: float = 25) -> None:
         """Ask the server to save and stop (console command "stop"), then make sure it ends."""
