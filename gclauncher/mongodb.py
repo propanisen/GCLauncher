@@ -10,20 +10,15 @@ The 8.0 series is used: it is what Grasscutter runs with on a real server.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import platform
-import shutil
 import signal
 import subprocess
-import tarfile
 import time
-import urllib.request
-import zipfile
 from pathlib import Path
 
-from . import paths, updater
+from . import archives, paths, updater
 
 INDEX = "https://downloads.mongodb.org/full.json"
 SERIES = "8.0."
@@ -113,36 +108,7 @@ def download(progress=None) -> str:
     version, url, want = find_release(index, target())
     if installed_version() == version:
         return version
-    name = url.rsplit("/", 1)[-1]
-    say(f"Downloading MongoDB {version}…")
-    paths.CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    tmp = paths.CACHE_DIR / name
-    h = hashlib.sha256()
-    with urllib.request.urlopen(urllib.request.Request(url, headers=updater.UA), timeout=60) as r, \
-            tmp.open("wb") as f:
-        while chunk := r.read(1 << 20):
-            h.update(chunk)
-            f.write(chunk)
-    if h.hexdigest() != want:
-        tmp.unlink(missing_ok=True)
-        raise MongoError(f"checksum mismatch for {name}")
-
-    say("Unpacking MongoDB…")
-    staging = HOME.with_name("mongodb.new")
-    shutil.rmtree(staging, ignore_errors=True)
-    staging.mkdir(parents=True)
-    if name.endswith(".zip"):
-        with zipfile.ZipFile(tmp) as z:
-            for member in z.namelist():
-                if member.startswith("/") or ".." in Path(member).parts:
-                    raise MongoError(f"unsafe path in {name}: {member}")
-            z.extractall(staging)
-    else:
-        with tarfile.open(tmp) as t:
-            t.extractall(staging, filter="data")
-    tmp.unlink(missing_ok=True)
-    shutil.rmtree(HOME, ignore_errors=True)
-    staging.rename(HOME)
+    archives.install(url, want, HOME, say, f"MongoDB {version}")
     exe = mongod_path()
     if not exe:
         raise MongoError("the MongoDB download contains no mongod")

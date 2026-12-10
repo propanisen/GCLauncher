@@ -2,13 +2,13 @@
 
 For players without a server of their own: the launcher downloads the latest server release of
 propanisen/Grasscutter (checksum-verified), the resource pack and MongoDB (see mongodb.py),
-starts MongoDB and the jar, and stops both again. Only Java 21 has to be installed by the user.
+and Java 21 when the system has none (see java_runtime.py), starts MongoDB and the jar, and
+stops both again. Nothing has to be installed by hand.
 Works on Linux and Windows.
 """
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 import shutil
@@ -18,7 +18,7 @@ import time
 import zipfile
 from pathlib import Path
 
-from . import mongodb, paths, updater
+from . import archives, java_runtime, mongodb, paths, updater
 
 SERVER_REPO = "propanisen/Grasscutter"
 RESOURCE_REPO = "https://github.com/propanisen/Grasscutter-Resource.git"
@@ -77,8 +77,19 @@ def has_resources(folder: Path | None) -> bool:
     return bool(res and res.is_dir() and any(res.iterdir()))
 
 
+def resolve_java(setting: str) -> str:
+    """The java to run: the configured one, else a system Java 21+, else the downloaded one."""
+    if setting and setting != "java":
+        return setting
+    if (java_major("java") or 0) >= 21:
+        return "java"
+    own = java_runtime.java_path()
+    return str(own) if own else "java"
+
+
 def problems(folder: Path | None, java: str) -> list[str]:
     """What still keeps the server from starting, in the order to fix it."""
+    java = resolve_java(java)
     out = []
     if not find_jar(folder):
         out.append("no server yet: press “Download server”")
@@ -86,9 +97,9 @@ def problems(folder: Path | None, java: str) -> list[str]:
         out.append("no resource pack yet: press “Download resources”")
     major = java_major(java)
     if major is None:
-        out.append(f"Java not found (“{java}”): install Java 21")
+        out.append("no Java 21 yet: press “Download Java”")
     elif major < 21:
-        out.append(f"Java {major} found, the server needs Java 21 or newer")
+        out.append(f"Java {major} found, the server needs 21 or newer: press “Download Java”")
     if not mongodb.answers() and not mongodb.mongod_path():
         out.append("no MongoDB yet: press “Download MongoDB”")
     return out
@@ -119,19 +130,10 @@ def download_server(folder: Path, progress=None) -> str:
         raise LocalServerError(f"{zip_name} is not listed in SHA256SUMS")
 
     say(f"Downloading {zip_name}…")
-    paths.CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    tmp = paths.CACHE_DIR / zip_name
-    with updater.urllib.request.urlopen(
-            updater.urllib.request.Request(assets[zip_name], headers=updater.UA), timeout=60) as r, \
-            tmp.open("wb") as f:
-        shutil.copyfileobj(r, f, 1 << 20)
-    h = hashlib.sha256()
-    with tmp.open("rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    if h.hexdigest() != want:
-        tmp.unlink(missing_ok=True)
-        raise LocalServerError(f"checksum mismatch for {zip_name}")
+    try:
+        tmp = archives.download(assets[zip_name], want, zip_name)
+    except archives.ArchiveError as e:
+        raise LocalServerError(str(e)) from e
 
     say("Unpacking the server…")
     _unzip_stripped(tmp, folder)  # the zip's top folder is grasscutter-7.2.0-N/
@@ -220,6 +222,7 @@ class LocalServer:
     def start(self, folder: Path, java: str) -> None:
         if self.running():
             return
+        java = resolve_java(java)
         jar = find_jar(folder)
         if not jar:
             raise LocalServerError("no server jar in " + str(folder))

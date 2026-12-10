@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
 from shiboken6 import isValid
 
 from . import (APP_NAME, PATCH_REPO, __version__, browser_proxy, local_server, news, paths, patch,
-               mongodb, runner, server, updater)
+               java_runtime, mongodb, runner, server, updater)
 from .config import Config, Server
 
 REPO_URL = f"https://github.com/{updater.LAUNCHER_REPO}"
@@ -562,7 +562,7 @@ class SettingsDialog(QDialog):
     def _page_local(self) -> QWidget:
         w, v = self._page("Local server")
         note = QLabel("Run a Grasscutter server on this PC, for playing without a server of your own. "
-                      "Download the three parts below; only Java 21 has to be installed yourself. "
+                      "Press the download buttons below; nothing has to be installed by hand. "
                       "The check below says what is still missing.", objectName="muted")
         note.setWordWrap(True)
         v.addWidget(note)
@@ -598,8 +598,16 @@ class SettingsDialog(QDialog):
         self._section(v, "Java")
         self.java = QLineEdit()
         self.java.setPlaceholderText("java")
+        self.java.setToolTip("Leave at “java”: the launcher uses a system Java 21, else the one "
+                             "it downloaded. Or pick a java executable.")
         self.java.editingFinished.connect(self._check_local)
-        v.addLayout(self._with_browse(self.java, folder=False, on_pick=self._check_local))
+        java_row = self._with_browse(self.java, folder=False, on_pick=self._check_local)
+        self.dl_java = QPushButton("Download Java")
+        self.dl_java.setToolTip("Java 21 (Eclipse Temurin JRE, about 50 MB) from adoptium.net, "
+                                "checksum-verified, only for the launcher.")
+        self.dl_java.clicked.connect(self._download_java)
+        java_row.addWidget(self.dl_java)
+        v.addLayout(java_row)
 
         self.local_autostart = QCheckBox("Start the local server when the launcher opens (and stop "
                                          "it when the launcher closes)")
@@ -848,6 +856,8 @@ class SettingsDialog(QDialog):
             head = f"Server: {jar.name}" if jar else "Server: not downloaded yet"
             mongo = mongodb.installed_version()
             head += f" · MongoDB: {mongo}" if mongo else ""
+            own_java = java_runtime.installed_version()
+            head += f" · Java: {own_java}" if own_java else ""
             if issues:
                 body = "<br>".join("✘ " + i for i in issues)
                 body += (f'<br>Help: <a href="{local_server.SETUP_GUIDE}">server setup guide</a>')
@@ -858,7 +868,7 @@ class SettingsDialog(QDialog):
                owner=self)
 
     def _run_download(self, work, done_text: str):
-        buttons = (self.dl_server, self.dl_res, self.dl_mongo)
+        buttons = (self.dl_server, self.dl_res, self.dl_mongo, self.dl_java)
         for b in buttons:
             b.setEnabled(False)
 
@@ -873,6 +883,10 @@ class SettingsDialog(QDialog):
                 b.setEnabled(True)
             self.local_state.setText(f"✘ {msg}")
         run_bg(work, finish, fail, owner=self)
+
+    def _download_java(self):
+        self._run_download(lambda: java_runtime.download(self.progress.emit),
+                           "Java {result} is ready.")
 
     def _download_mongo(self):
         self._run_download(lambda: mongodb.download(self.progress.emit),

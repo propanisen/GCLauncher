@@ -136,7 +136,10 @@ For playing without a separate server machine, *Settings → Local server* sets 
    server runs and only listens on this PC; the database lives in
    `~/.local/share/gclauncher/mongodb-data` and survives updates. If a MongoDB already runs on
    port 27017, the launcher uses that one and needs no download.
-4. Install **Java 21** (or newer) yourself. The *Check* section says what is still missing.
+4. **Download Java** fetches Java 21 (Eclipse Temurin JRE, about 50 MB) from adoptium.net,
+   checksum-verified, into `~/.local/share/gclauncher/java`. Not needed if Java 21 or newer is
+   already installed; the launcher prefers that one. The *Check* section says what is still
+   missing.
 
 Then **☰ → Start local server**: it starts MongoDB, then the server. The launcher adds a server entry *This PC* (`127.0.0.1:8088`),
 selects it, and Launch turns on once the server answers (the first start takes a minute). Closing
