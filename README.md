@@ -25,6 +25,8 @@ launcher reads your client's version and warns if it does not match the server's
 
 ## What it does
 
+- **Setup assistant** — on the first start it finds the game, sets up the server (yours or one
+  on this PC) and the patch in a few clicks.
 - **Server profiles** — store several servers (`host:port`) in a plain `config.ini`; see each
   one's live status, ping and game version.
 - **One-click play** — launches the game through [umu](https://github.com/Open-Wine-Components/umu-launcher)
@@ -38,7 +40,8 @@ launcher reads your client's version and warns if it does not match the server's
   open your server's account page instead of HoYoverse's. On by default, nothing to set up
   (see [Account pages](#account-pages)).
 - **Local server** — no server of your own? Download, start and stop a Grasscutter server on
-  this PC from the launcher (see [Local server](#local-server)).
+  this PC from the launcher, including MongoDB and Java, with database backups
+  (see [Local server](#local-server)).
 - **Profiles** — save complete game setups (game folder, prefix, Proton, patch, server) and switch
   between them.
 - **Themes** — your own background image and an accent colour for the buttons.
