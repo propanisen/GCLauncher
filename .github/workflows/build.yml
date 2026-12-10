@@ -64,6 +64,10 @@ jobs:
           name: GCLauncher-x86_64.AppImage
           path: dist/
 
+      - name: Release notes from the tagged commit
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: git log -1 --format=%b | grep -v '^Co-Authored-By:' > dist/NOTES.md
+
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
@@ -71,4 +75,5 @@ jobs:
           files: |
             dist/GCLauncher-x86_64.AppImage
             dist/SHA256SUMS
+          body_path: dist/NOTES.md
           generate_release_notes: true

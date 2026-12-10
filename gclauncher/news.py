@@ -1,8 +1,9 @@
 """Release news for the main window.
 
-The news box lists the latest releases of the server (Grasscutter) and of this launcher, taken
-from their GitHub releases. The last good answer is cached, so the box still shows something
-when GitHub cannot be reached.
+The news box lists the latest releases of the server (Grasscutter), of the Android app and of
+this launcher, taken from their GitHub releases. A project without releases shows its latest
+commits instead. The last good answer is cached, so the box still shows something when GitHub
+cannot be reached.
 """
 
 from __future__ import annotations
@@ -14,14 +15,15 @@ from dataclasses import asdict, dataclass
 from . import paths, updater
 
 SERVER_REPO = "propanisen/Grasscutter"
-SOURCES = (("Server", SERVER_REPO), ("Launcher", updater.LAUNCHER_REPO))
+ANDROID_REPO = "propanisen/Grasscutter-Android"
+SOURCES = (("Server", SERVER_REPO), ("Android", ANDROID_REPO), ("Launcher", updater.LAUNCHER_REPO))
 CACHE = paths.CACHE_DIR / "news.json"
 PER_SOURCE = 5
 
 
 @dataclass
 class NewsItem:
-    source: str   # "Server" or "Launcher"
+    source: str   # "Server", "Android" or "Launcher"
     title: str
     date: str     # YYYY-MM-DD
     url: str
@@ -65,14 +67,46 @@ def parse_releases(source: str, releases: list[dict], product: str = "") -> list
     return items
 
 
+# Commits that only touch docs or merge branches are not news.
+_NOT_NEWS = ("Merge ", "README", "Docs", "docs:", "Readme")
+
+
+def parse_commits(source: str, commits: list[dict]) -> list[NewsItem]:
+    """Commits as news: the subject is the title, the body's bullet points the summary."""
+    items = []
+    for c in commits:
+        message = (c.get("commit") or {}).get("message", "")
+        subject, _, body = message.partition("\n")
+        if not subject or subject.startswith(_NOT_NEWS):
+            continue
+        body = "\n".join(l for l in body.splitlines() if not l.startswith("Co-Authored-By:"))
+        summary = summarize(body) or " ".join(body.split())[:120]
+        items.append(NewsItem(
+            source=source,
+            title=subject.strip(),
+            date=(((c.get("commit") or {}).get("committer") or {}).get("date") or "")[:10],
+            url=c.get("html_url", ""),
+            summary=summary,
+        ))
+    return items
+
+
+def _fetch_source(source: str, repo: str) -> list[NewsItem]:
+    api = f"https://api.github.com/repos/{repo}"
+    releases = json.loads(updater._get(f"{api}/releases?per_page={PER_SOURCE}"))
+    if releases:
+        return parse_releases(source, releases, repo.split("/")[-1])
+    commits = json.loads(updater._get(f"{api}/commits?per_page={PER_SOURCE * 4}"))
+    return parse_commits(source, commits)[:PER_SOURCE]
+
+
 def fetch() -> list[NewsItem]:
     """Newest first. Falls back to the cache, then to an empty list; never raises."""
     items: list[NewsItem] = []
     failed = False
     for source, repo in SOURCES:
         try:
-            raw = updater._get(f"https://api.github.com/repos/{repo}/releases?per_page={PER_SOURCE}")
-            items += parse_releases(source, json.loads(raw), repo.split("/")[-1])
+            items += _fetch_source(source, repo)
         except Exception:  # noqa: BLE001 - offline, rate limit, bad JSON
             failed = True
     if items and not failed:
@@ -93,7 +127,7 @@ def cached_news() -> list[NewsItem]:
         return []
 
 
-def pick(items: list[NewsItem], count: int = 4) -> list[NewsItem]:
+def pick(items: list[NewsItem], count: int = 5) -> list[NewsItem]:
     """The newest items, but always the newest one of every source, newest first."""
     chosen: list[NewsItem] = []
     for source, _repo in SOURCES:

@@ -91,8 +91,8 @@ python3 -m venv .venv
 
 The main window shows:
 
-- **News** — the latest releases of the server and of the launcher; click one to read it on
-  GitHub. It shows the last list it got when GitHub cannot be reached.
+- **News** — the latest releases of the server, the Android app and the launcher (for a project
+  without releases, its latest commits); click one to read it on GitHub. It shows the last list it got when GitHub cannot be reached.
 - **Status** — the selected server (online, ping, game version, players), the game folder, the
   patch and the Proton build. ＋ and ✎ next to the server list add or edit a server directly.
 - **☰ next to Launch** — quick actions: update the patch, restore the original game files after
