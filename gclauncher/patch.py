@@ -12,8 +12,10 @@ Release binaries are downloaded from GitHub and verified against the
 from __future__ import annotations
 
 import hashlib
+import os
 import json
 import re
+import time
 import shutil
 import urllib.request
 from dataclasses import dataclass
@@ -44,6 +46,81 @@ def find_game_exe(game_dir: Path | None) -> Path | None:
     if not game_dir:
         return None
     return next((game_dir / e for e in GAME_EXES if (game_dir / e).is_file()), None)
+
+
+_SKIP_DIRS = {"proc", "sys", "dev", "node_modules", "__pycache__", "windows", "$recycle.bin",
+              "system volume information", "programdata", "appdata", "streaming_assets",
+              "genshinimpact_data", "yuanshen_data"}
+
+
+def _search_roots() -> list[Path]:
+    home = Path.home()
+    if os.name == "nt":
+        drives = [Path(f"{d}:/") for d in "CDEFGHIJ" if Path(f"{d}:/").exists()]
+        return drives
+    roots = [home, Path("/var/mnt"), Path("/mnt"), Path("/media"), Path("/run/media"),
+             home / ".local/share/Steam/steamapps/compatdata"]
+    return [r for r in roots if r.is_dir()]
+
+
+_NETWORK_FS = {"cifs", "smb3", "smbfs", "nfs", "nfs4", "sshfs", "fuse.sshfs", "davfs", "fuse.rclone"}
+
+
+def _network_mounts() -> list[str]:
+    """Mount points of network shares; searching them is slow and not wanted."""
+    try:
+        lines = Path("/proc/mounts").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    out = []
+    for line in lines:
+        parts = line.split()
+        if len(parts) > 2 and parts[2] in _NETWORK_FS:
+            out.append(parts[1].replace("\\040", " "))
+    return out
+
+
+def search_game_dirs(roots: list[Path] | None = None, max_depth: int = 8, limit: int = 8,
+                     seconds: float = 15.0) -> list[Path]:
+    """Folders with GenshinImpact.exe / YuanShen.exe, found breadth-first in the usual places
+    (home, mounted drives, Wine prefixes; all drives on Windows). Network shares and hidden
+    folders are skipped, except the Wine/Steam ones where games usually live."""
+    deadline = time.monotonic() + seconds
+    wanted = {e.lower() for e in GAME_EXES}
+    skip = {os.path.realpath(m) for m in _network_mounts()}
+    found: list[Path] = []
+    seen: set[str] = set()
+    level, visited = [], set()
+    for r in roots or _search_roots():
+        real = os.path.realpath(r)
+        if real not in skip and real not in visited:  # /mnt may be a link to /var/mnt
+            visited.add(real)
+            level.append(r)
+    for _depth in range(max_depth + 1):
+        nxt: list[Path] = []
+        for d in level:
+            if len(found) >= limit or time.monotonic() > deadline:
+                return found
+            try:
+                entries = list(os.scandir(d))
+            except OSError:
+                continue
+            if any(e.name.lower() in wanted and e.is_file() for e in entries):
+                key = os.path.realpath(d)
+                if key not in seen:
+                    seen.add(key)
+                    found.append(d)
+                continue
+            for e in entries:
+                name = e.name.lower()
+                if (not e.is_dir(follow_symlinks=False) or name in _SKIP_DIRS
+                        or os.path.realpath(e.path) in skip):
+                    continue
+                if name.startswith(".") and name not in (".wine", ".local", ".steam", ".var"):
+                    continue
+                nxt.append(Path(e.path))
+        level = nxt
+    return found
 
 
 def game_version(game_dir: Path | None) -> str | None:

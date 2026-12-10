@@ -84,15 +84,21 @@ python3 -m venv .venv
 
 ## First-run setup
 
-1. **Server** — press **Add server** (or ＋ next to the server list), enter your server's host/IP and
-   dispatch port (Grasscutter's default is `8088`).
-2. **Game** — press **Set game folder** (it opens *Settings → Game*) and pick the folder that
-   contains `GenshinImpact.exe`.
-3. **Patch** — leave *Settings → Patch* on *Verified release* to download a checksum-verified
-   build, or build `ext.dll` yourself ([docs/build-patch.md](docs/build-patch.md)) and choose
-   *Local file*.
-4. Press **Launch**. In the login window, **Register now** creates an account on your server
-   (or create one on the server console with `account create <name>`), then log in with it.
+On the first start a **setup assistant** walks you through everything:
+
+1. **Game** — it searches your home folder, mounted drives and Wine prefixes for
+   `GenshinImpact.exe` (network shares are skipped) and shows what it found with the game
+   version. Pick one or choose the folder yourself.
+2. **Server** — either *I have a server*: enter its address and port (Grasscutter's default is
+   `8088`) and test the connection; or *Set up a server on this PC*: **Download everything**
+   fetches the server, resources, MongoDB and, if needed, Java (see [Local server](#local-server)).
+3. **Patch** — the checksum-verified release (recommended) or your own `ext.dll`
+   ([docs/build-patch.md](docs/build-patch.md)).
+4. **Finish** saves it all. Press **Launch**; in the login window, **Register now** creates an
+   account on your server, then log in with it. The launcher never asks for your login.
+
+Run the assistant again any time from *Settings → General*. Everything it sets can also be
+changed one by one under ⚙.
 
 The main window shows:
 
@@ -145,6 +151,14 @@ Then **☰ → Start local server**: it starts MongoDB, then the server. The lau
 selects it, and Launch turns on once the server answers (the first start takes a minute). Closing
 the launcher stops the server cleanly (it saves), then MongoDB. *Start the local server when the launcher opens* does it
 automatically. **☰ → Open local server log** shows the server's `logs/latest.log`.
+
+### Backup and moving to another PC
+
+*Settings → Local server → Back up database…* saves the accounts, characters and the server's
+`config.json` as one zip file (stop the local server first). *Restore backup…* puts them back;
+the database it replaces is kept next to it (`mongodb-data.before-restore-<time>`). To move,
+back up on the old PC, set up the local server on the new one (Linux or Windows) and restore.
+A MongoDB that you run yourself is backed up with its own tools (`mongodump`).
 
 ## How it works
 

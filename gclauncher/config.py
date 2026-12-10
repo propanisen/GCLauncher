@@ -43,6 +43,7 @@ DEFAULTS = {
     "local_server_dir": str(paths.DATA_DIR / "server"),
     "java": "java",
     "local_server_autostart": "0",  # start the local server with the launcher
+    "setup_done": "0",  # the first-run assistant was finished (or the setup predates it)
 }
 
 # The settings a profile switches; launcher-wide ones (background, accent, local server) stay.

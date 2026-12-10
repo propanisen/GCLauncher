@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
 )
 from shiboken6 import isValid
 
-from . import (APP_NAME, PATCH_REPO, __version__, browser_proxy, local_server, news, paths, patch,
+from . import (APP_NAME, PATCH_REPO, __version__, backup, browser_proxy, local_server, news, paths, patch,
                java_runtime, mongodb, runner, server, updater)
 from .config import Config, Server
 
@@ -164,6 +164,9 @@ QDialog#light QLineEdit, QDialog#light QSpinBox, QDialog#light QPlainTextEdit {{
     background: {INK}; color: {PAPER}; border: none; font-weight: 700; padding: 8px 34px;
 }}
 #panel QPushButton#primary:hover, QDialog#light QPushButton#primary:hover {{ background: #4b546c; }}
+#panel QCheckBox, #panel QRadioButton {{ color: {INK}; spacing: 8px; }}
+#panel QRadioButton {{ font-weight: 600; padding-top: 6px; }}
+#panel QSpinBox {{ max-width: 120px; }}
 #panel QToolButton#close {{ border: none; border-radius: 16px; background: transparent; }}
 #panel QToolButton#close:hover {{ background: rgba(59,66,85,0.12); }}
 """
@@ -500,6 +503,11 @@ class SettingsDialog(QDialog):
         row.addStretch()
         v.addLayout(row)
         v.addWidget(QLabel(str(self.work.path), objectName="muted"))
+
+        self._section(v, "Setup assistant")
+        wiz = QPushButton("Run the setup assistant again…")
+        wiz.clicked.connect(self._run_wizard)
+        v.addWidget(wiz, alignment=Qt.AlignLeft)
         v.addStretch()
         return w
 
@@ -612,6 +620,19 @@ class SettingsDialog(QDialog):
         self.local_autostart = QCheckBox("Start the local server when the launcher opens (and stop "
                                          "it when the launcher closes)")
         v.addWidget(self.local_autostart)
+
+        self._section(v, "Backup")
+        row = QHBoxLayout()
+        save = QPushButton("Back up database…")
+        save.setToolTip("Accounts, characters and the server's config.json as one zip file.")
+        save.clicked.connect(self._backup)
+        row.addWidget(save)
+        load = QPushButton("Restore backup…")
+        load.setToolTip("Replaces the local database; the current one is kept next to it.")
+        load.clicked.connect(self._restore)
+        row.addWidget(load)
+        row.addStretch()
+        v.addLayout(row)
 
         self._section(v, "Check")
         self.local_state = QLabel("", objectName="muted")
@@ -884,6 +905,55 @@ class SettingsDialog(QDialog):
             self.local_state.setText(f"✘ {msg}")
         run_bg(work, finish, fail, owner=self)
 
+    def _run_wizard(self):
+        self.reject()
+        QTimer.singleShot(0, self.main.open_wizard)
+
+    def _backup_blocked(self) -> bool:
+        if self.main.local.running():
+            QMessageBox.information(self, APP_NAME, "Stop the local server first (☰ → Stop local "
+                                    "server), so the database files are complete.")
+            return True
+        return False
+
+    def _backup(self):
+        if self._backup_blocked():
+            return
+        import time as _time
+        name = f"gclauncher-backup-{_time.strftime('%Y-%m-%d')}.zip"
+        dest = QFileDialog.getSaveFileName(self, "Back up database", str(Path.home() / name),
+                                           "Backup (*.zip)")[0]
+        if not dest:
+            return
+        folder = self._local_folder()
+        self.local_state.setText("Writing the backup…")
+        run_bg(lambda: backup.create(Path(dest), folder),
+               lambda p: (self.local_state.setText(f"✔ Backup saved: {p}"),
+                          QMessageBox.information(self, APP_NAME, f"Backup saved:\n{p}")),
+               lambda m: self.local_state.setText(f"✘ {m}"), owner=self)
+
+    def _restore(self):
+        if self._backup_blocked():
+            return
+        src = QFileDialog.getOpenFileName(self, "Restore backup", str(Path.home()),
+                                          "Backup (*.zip)")[0]
+        if not src:
+            return
+        try:
+            info = backup.read_manifest(Path(src))
+        except backup.BackupError as e:
+            QMessageBox.warning(self, APP_NAME, str(e))
+            return
+        if QMessageBox.question(self, APP_NAME, f"Restore the backup from {info.get('created')}?\n\n"
+                                "It replaces the local server's accounts and characters. The "
+                                "current database is kept next to it as a copy.") != QMessageBox.Yes:
+            return
+        folder = self._local_folder()
+        self.local_state.setText("Restoring…")
+        run_bg(lambda: backup.restore(Path(src), folder),
+               lambda _m: self.local_state.setText("✔ Backup restored. Start the local server to use it."),
+               lambda m: self.local_state.setText(f"✘ {m}"), owner=self)
+
     def _download_java(self):
         self._run_download(lambda: java_runtime.download(self.progress.emit),
                            "Java {result} is ready.")
@@ -1114,6 +1184,7 @@ class MainWindow(QMainWindow):
         self.refresh_profile_state()
         if cfg.get("local_server_autostart") == "1":
             QTimer.singleShot(0, lambda: self.start_local_server(quiet=True))
+        QTimer.singleShot(400, self._first_run)
         self.proc_timer = QTimer(self, interval=1_000, timeout=self.poll_game)
 
     # -- construction ------------------------------------------------------------
@@ -1525,6 +1596,36 @@ class MainWindow(QMainWindow):
                 lbl.setWordWrap(True)
                 v.addWidget(lbl)
         return entry
+
+    # -- setup assistant -------------------------------------------------------------------
+    def _first_run(self):
+        if self.cfg.get("setup_done") == "1":
+            return
+        if self.cfg.game_dir and self.cfg.servers():  # set up before the assistant existed
+            self.cfg.set("setup_done", "1")
+            self.cfg.save()
+            return
+        self.open_wizard()
+
+    def open_wizard(self):
+        if self.proc:
+            return
+        from .wizard import SetupWizard
+        dlg = SetupWizard(self, Config())
+        self.dimmer.raise_()
+        self.dimmer.show()
+        try:
+            done = dlg.exec()
+        finally:
+            self.dimmer.hide()
+            dlg.deleteLater()
+        if not done:
+            return
+        self.cfg = Config()
+        self._reload_all()
+        if dlg.wants_local_server() and self.cfg.get("local_server_autostart") == "1" \
+                and not self.local.running():
+            self.start_local_server()
 
     # -- account page, profiles, local server --------------------------------------------
     def open_account_page(self):
