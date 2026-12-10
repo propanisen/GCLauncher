@@ -13,6 +13,10 @@ Example:
     [server.Home]
     host = 192.168.178.30
     port = 8088
+
+    [profile.Main]          # a saved set of the game settings (PROFILE_KEYS)
+    game_dir = /games/Genshin Impact/7.2.0 Global
+    ...
 """
 
 from __future__ import annotations
@@ -24,6 +28,7 @@ from pathlib import Path
 from . import paths
 
 SERVER_PREFIX = "server."
+PROFILE_PREFIX = "profile."
 DEFAULTS = {
     "game_dir": "",
     "active_server": "",
@@ -33,7 +38,16 @@ DEFAULTS = {
     "patch_file": "",
     "background": "",
     "browser_redirect": "1",  # in-game browser pages go to the server (see browser_proxy)
+    "accent": "",  # colour of the launch button and highlights; empty = gold
+    "active_profile": "",
+    "local_server_dir": str(paths.DATA_DIR / "server"),
+    "java": "java",
+    "local_server_autostart": "0",  # start the local server with the launcher
 }
+
+# The settings a profile switches; launcher-wide ones (background, accent, local server) stay.
+PROFILE_KEYS = ("game_dir", "active_server", "proton", "prefix", "patch_source", "patch_file",
+                "browser_redirect")
 
 
 @dataclass
@@ -112,8 +126,55 @@ class Config:
         if self.get("active_server") == name:
             self.set("active_server", "")
 
+    # -- profiles ------------------------------------------------------------------
+    # A profile is a saved copy of PROFILE_KEYS. The [launcher] section always holds the values
+    # in use; save() copies them into the active profile, so it never goes stale.
+    def profiles(self) -> list[str]:
+        return [sec[len(PROFILE_PREFIX):] for sec in self._cp.sections()
+                if sec.startswith(PROFILE_PREFIX)]
+
+    def active_profile(self) -> str:
+        name = self.get("active_profile")
+        return name if name in self.profiles() else ""
+
+    def save_profile(self, name: str) -> None:
+        """Store the current settings as profile `name` and make it the active one."""
+        sec = PROFILE_PREFIX + name
+        if not self._cp.has_section(sec):
+            self._cp.add_section(sec)
+        for k in PROFILE_KEYS:
+            self._cp[sec][k] = self.get(k)
+        self.set("active_profile", name)
+
+    def switch_profile(self, name: str) -> None:
+        sec = PROFILE_PREFIX + name
+        if not self._cp.has_section(sec):
+            raise KeyError(name)
+        current = self.active_profile()
+        if current:
+            self.save_profile(current)
+        for k in PROFILE_KEYS:
+            self.set(k, self._cp[sec].get(k, DEFAULTS.get(k, "")))
+        self.set("active_profile", name)
+
+    def rename_profile(self, old: str, new: str) -> None:
+        if old == new or not self._cp.has_section(PROFILE_PREFIX + old):
+            return
+        values = dict(self._cp[PROFILE_PREFIX + old])
+        self._cp.remove_section(PROFILE_PREFIX + old)
+        self._cp[PROFILE_PREFIX + new] = values
+        if self.get("active_profile") == old:
+            self.set("active_profile", new)
+
+    def remove_profile(self, name: str) -> None:
+        self._cp.remove_section(PROFILE_PREFIX + name)
+        if self.get("active_profile") == name:
+            self.set("active_profile", "")
+
     # -- persistence -------------------------------------------------------------
     def save(self) -> None:
+        if self.active_profile():
+            self.save_profile(self.active_profile())
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".tmp")
         with tmp.open("w", encoding="utf-8") as f:

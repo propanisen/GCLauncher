@@ -37,6 +37,11 @@ launcher reads your client's version and warns if it does not match the server's
 - **Account pages on your server** — the login window's **Register now** and **Forgot password**
   open your server's account page instead of HoYoverse's. On by default, nothing to set up
   (see [Account pages](#account-pages)).
+- **Local server** — no server of your own? Download, start and stop a Grasscutter server on
+  this PC from the launcher (see [Local server](#local-server)).
+- **Profiles** — save complete game setups (game folder, prefix, Proton, patch, server) and switch
+  between them.
+- **Themes** — your own background image and an accent colour for the buttons.
 - **Self-updating** — the AppImage checks GitHub releases and can replace itself.
 
 ## Requirements
@@ -92,14 +97,45 @@ python3 -m venv .venv
 The main window shows:
 
 - **News** — the latest releases of the server, the Android app and the launcher (for a project
-  without releases, its latest commits); click one to read it on GitHub. It shows the last list it got when GitHub cannot be reached.
+  without releases, its latest commits); click one to read it on GitHub. It shows the last list
+  it got when GitHub cannot be reached.
 - **Status** — the selected server (online, ping, game version, players), the game folder, the
-  patch and the Proton build. ＋ and ✎ next to the server list add or edit a server directly.
+  patch and the Proton build, plus the active profile and the local server when you use them.
+  ＋ and ✎ next to the server list add or edit a server directly.
+- **Side bar** — open the game folder, the game log, and the server's account page in your
+  browser (create an account, change the password).
 - **☰ next to Launch** — quick actions: update the patch, restore the original game files after
-  a crash, download or update dwproton, clear the in-game browser cache, and open the game folder, game log, Wine prefix or
-  config folder.
+  a crash, download or update dwproton, clear the in-game browser cache, switch the profile,
+  open the account page, start or stop the local server, and open the game folder, logs, Wine
+  prefix or config folder.
 
-Every setting is behind the ⚙ button.
+Every setting is behind the ⚙ button: *General* (background, accent colour), *Game*,
+*Profiles*, *Servers*, *Local server*, *Compatibility* (Proton), *Patch* and *About*.
+
+### Profiles
+
+A profile stores the game folder, Wine prefix, Proton, patch source, selected server and the
+account-page setting. Create one under *Settings → Profiles → Save current as new…*, switch with
+**☰ → Profile**. Whatever you change goes into the active profile. Background, accent colour and
+the local server are the same for every profile.
+
+## Local server
+
+For playing without a separate server machine, *Settings → Local server* sets one up on this PC:
+
+1. **Download server** fetches the latest
+   [Grasscutter 7.2.0](https://github.com/propanisen/Grasscutter) release, checks its SHA-256 and
+   unpacks it to `~/.local/share/gclauncher/server`. Doing it again updates the server and keeps
+   your `config.json` and `resources/`.
+2. **Download resources** clones the resource pack into `resources/` (about 500 MB to download, 3 GB on disk; needs `git`).
+3. Install **Java 21** and **MongoDB** yourself. The *Check* section says what is still missing;
+   the server's [setup guide](https://github.com/propanisen/Grasscutter/blob/main/docs/setup.md)
+   explains both.
+
+Then **☰ → Start local server**. The launcher adds a server entry *This PC* (`127.0.0.1:8088`),
+selects it, and Launch turns on once the server answers (the first start takes a minute). Closing
+the launcher stops the server cleanly. *Start the local server when the launcher opens* does it
+automatically. **☰ → Open local server log** shows the server's `logs/latest.log`.
 
 ## How it works
 

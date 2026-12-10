@@ -17,23 +17,42 @@ from PySide6.QtCore import QByteArray, QObject, QRectF, QSize, Qt, QTimer, QUrl,
 from PySide6.QtGui import QDesktopServices, QFont, QIcon, QPainter, QPalette, QColor, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QFrame, QHBoxLayout, QLabel,
-    QGridLayout, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox,
+    QApplication, QCheckBox, QColorDialog, QComboBox, QDialog, QFileDialog, QFormLayout, QFrame, QHBoxLayout, QLabel,
+    QGridLayout, QInputDialog, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox,
     QPlainTextEdit, QProgressBar, QPushButton, QSpinBox, QStackedWidget, QToolButton, QVBoxLayout, QWidget,
 )
 from shiboken6 import isValid
 
-from . import APP_NAME, PATCH_REPO, __version__, browser_proxy, news, paths, patch, runner, server, updater
+from . import (APP_NAME, PATCH_REPO, __version__, browser_proxy, local_server, news, paths, patch,
+               runner, server, updater)
 from .config import Config, Server
 
 REPO_URL = f"https://github.com/{updater.LAUNCHER_REPO}"
 
-ACCENT = "#ffcb4d"
-ACCENT_2 = "#f2b134"
 INK = "#3b4255"          # dark text on light panels
 PAPER = "#ece5d8"        # light panel background
 
-STYLE = f"""
+# Accent colours to pick from (Settings -> General); any other #rrggbb works through config.ini.
+ACCENTS = {
+    "Gold": "#ffcb4d", "Sky": "#6cc4ff", "Mint": "#5fd6a4", "Rose": "#ff8fb1",
+    "Lavender": "#b49cff", "Coral": "#ff9a6b",
+}
+DEFAULT_ACCENT = ACCENTS["Gold"]
+
+
+def accent_colors(accent: str) -> tuple[str, str, str, str]:
+    """(accent, darker end of the gradient, hover, text on the accent) for a #rrggbb colour."""
+    c = QColor(accent or DEFAULT_ACCENT)
+    if not c.isValid():
+        c = QColor(DEFAULT_ACCENT)
+    lum = (0.299 * c.red() + 0.587 * c.green() + 0.114 * c.blue()) / 255
+    text = c.darker(420).name() if lum > 0.55 else "#ffffff"
+    return c.name(), c.darker(112).name(), c.lighter(110).name(), text
+
+
+def build_style(accent: str = "") -> str:
+    ACCENT, ACCENT_2, ACCENT_HOVER, ON_ACCENT = accent_colors(accent)  # noqa: N806
+    return f"""
 /* ---------- main window (dark, over the background image) ---------- */
 #root {{ background: #10141c; }}
 #root QLabel {{ color: #f2f4f8; }}
@@ -67,12 +86,12 @@ QPushButton#update {{
 }}
 QPushButton#update:hover {{ background: rgba(91,224,160,0.36); }}
 QPushButton#launch {{
-    font-size: 17pt; font-weight: 700; color: #3a2d0b; border: none;
+    font-size: 17pt; font-weight: 700; color: {ON_ACCENT}; border: none;
     border-radius: 10px; padding: 0 64px; min-height: 64px;
     background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {ACCENT}, stop:1 {ACCENT_2});
 }}
 QPushButton#launch:hover {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #ffd76e, stop:1 #f7bd48);
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {ACCENT_HOVER}, stop:1 {ACCENT});
 }}
 QPushButton#launch:pressed {{ background: {ACCENT_2}; }}
 QPushButton#launch:disabled {{ background: #8a8576; color: #4d4a42; }}
@@ -102,7 +121,7 @@ QToolButton#menubtn {{
     border: none; border-radius: 10px; min-height: 64px; min-width: 64px;
     background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {ACCENT}, stop:1 {ACCENT_2});
 }}
-QToolButton#menubtn:hover {{ background: #ffd76e; }}
+QToolButton#menubtn:hover {{ background: {ACCENT_HOVER}; }}
 QToolButton#menubtn::menu-indicator {{ image: none; }}
 QMenu {{ background: #232838; color: #f2f4f8; border: 1px solid rgba(255,255,255,40); padding: 6px; }}
 QMenu::item {{ padding: 7px 22px 7px 14px; border-radius: 6px; }}
@@ -164,6 +183,9 @@ _SVG = {
     "edit": '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
     "menu": '<path d="M4 7h16M4 12h16M4 17h16"/>',
     "refresh": '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
+    "user": '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/>',
+    "server": '<rect x="4" y="4" width="16" height="7" rx="1.5"/><rect x="4" y="13" width="16" height="7" rx="1.5"/>'
+              '<path d="M8 7.5h.01M8 16.5h.01"/>',
 }
 
 
@@ -358,7 +380,9 @@ class SettingsDialog(QDialog):
     Works on its own copy of the config; nothing is written unless the user confirms.
     """
 
-    PAGES = ("General", "Game", "Servers", "Compatibility", "Patch", "About")
+    PAGES = ("General", "Game", "Profiles", "Servers", "Local server", "Compatibility", "Patch",
+             "About")
+    progress = Signal(str)  # status text from download threads
 
     def __init__(self, parent: MainWindow, cfg: Config, page: str = "General"):
         super().__init__(parent)
@@ -402,8 +426,8 @@ class SettingsDialog(QDialog):
         right.addSpacing(8)
 
         self.stack = QStackedWidget()
-        for build in (self._page_general, self._page_game, self._page_servers,
-                      self._page_compat, self._page_patch, self._page_about):
+        for build in (self._page_general, self._page_game, self._page_profiles, self._page_servers,
+                      self._page_local, self._page_compat, self._page_patch, self._page_about):
             self.stack.addWidget(build())
         right.addWidget(self.stack, 1)
         right.addLayout(button_row(self, self.accept, self.reject))
@@ -451,6 +475,16 @@ class SettingsDialog(QDialog):
         self.background.setPlaceholderText("Default background")
         v.addLayout(self._with_browse(self.background, folder=False))
         v.addWidget(QLabel("Any PNG or JPG; it is scaled to fill the window.", objectName="muted"))
+
+        self._section(v, "Accent colour")
+        self.accent = QComboBox()
+        for name, color in ACCENTS.items():
+            self.accent.addItem(self._swatch(color), name, color)
+        self.accent.addItem("Custom…", "custom")
+        self.accent.activated.connect(self._accent_picked)
+        v.addWidget(self.accent, alignment=Qt.AlignLeft)
+        v.addWidget(QLabel("Colours the Launch button, the menu button and highlights.",
+                           objectName="muted"))
 
         self._section(v, "Configuration")
         row = QHBoxLayout()
@@ -501,6 +535,78 @@ class SettingsDialog(QDialog):
         clear.setToolTip("Use this if a page in the game still looks old. Logins and settings stay.")
         clear.clicked.connect(self._clear_browser_cache)
         v.addWidget(clear, alignment=Qt.AlignLeft)
+        v.addStretch()
+        return w
+
+    def _page_profiles(self) -> QWidget:
+        w, v = self._page("Profiles")
+        note = QLabel("A profile is a saved set of the game settings: game folder, Wine prefix, "
+                      "Proton, patch, selected server and account pages. Use one per game copy or "
+                      "per setup and switch with ☰ → Profile. Changes always go into the active "
+                      "profile.", objectName="muted")
+        note.setWordWrap(True)
+        v.addWidget(note)
+        self.profile_list = QListWidget(objectName="serverlist")
+        self.profile_list.itemDoubleClicked.connect(lambda _i: self._switch_profile())
+        v.addWidget(self.profile_list, 1)
+        row = QHBoxLayout()
+        for text, slot in (("Save current as new…", self._new_profile), ("Switch to", self._switch_profile),
+                           ("Rename…", self._rename_profile), ("Remove", self._remove_profile)):
+            b = QPushButton(text)
+            b.clicked.connect(slot)
+            row.addWidget(b)
+        row.addStretch()
+        v.addLayout(row)
+        return w
+
+    def _page_local(self) -> QWidget:
+        w, v = self._page("Local server")
+        note = QLabel("Run a Grasscutter server on this PC, for playing without a server of your own. "
+                      "It needs Java 21 and MongoDB; the check below says what is missing.",
+                      objectName="muted")
+        note.setWordWrap(True)
+        v.addWidget(note)
+
+        self._section(v, "Server folder")
+        self.local_dir = QLineEdit()
+        self.local_dir.textChanged.connect(lambda _t: self._check_local())
+        v.addLayout(self._with_browse(self.local_dir, folder=True))
+        row = QHBoxLayout()
+        self.dl_server = QPushButton("Download server")
+        self.dl_server.setToolTip("Latest release of propanisen/Grasscutter, checksum-verified. "
+                                  "config.json and resources stay.")
+        self.dl_server.clicked.connect(self._download_server)
+        row.addWidget(self.dl_server)
+        self.dl_res = QPushButton("Download resources")
+        self.dl_res.setToolTip("The resource pack (about 500 MB to download, 3 GB on disk; needs git).")
+        self.dl_res.clicked.connect(self._download_resources)
+        row.addWidget(self.dl_res)
+        open_dir = QPushButton("Open folder")
+        open_dir.clicked.connect(lambda: self.local_dir.text().strip() and open_path(self.local_dir.text().strip()))
+        row.addWidget(open_dir)
+        open_log = QPushButton("Open server log")
+        open_log.clicked.connect(lambda: open_path(local_server.log_file(self._local_folder())))
+        row.addWidget(open_log)
+        row.addStretch()
+        v.addLayout(row)
+
+        self._section(v, "Java")
+        self.java = QLineEdit()
+        self.java.setPlaceholderText("java")
+        self.java.editingFinished.connect(self._check_local)
+        v.addLayout(self._with_browse(self.java, folder=False, on_pick=self._check_local))
+
+        self.local_autostart = QCheckBox("Start the local server when the launcher opens (and stop "
+                                         "it when the launcher closes)")
+        v.addWidget(self.local_autostart)
+
+        self._section(v, "Check")
+        self.local_state = QLabel("", objectName="muted")
+        self.local_state.setWordWrap(True)
+        self.local_state.setTextFormat(Qt.RichText)
+        self.local_state.setOpenExternalLinks(True)
+        v.addWidget(self.local_state)
+        self.progress.connect(self.local_state.setText)
         v.addStretch()
         return w
 
@@ -611,6 +717,11 @@ class SettingsDialog(QDialog):
     def _load(self) -> None:
         c = self.work
         self.background.setText(c.get("background"))
+        self._set_accent(c.get("accent"))
+        self.local_dir.setText(c.get("local_server_dir"))
+        self.java.setText(c.get("java"))
+        self.local_autostart.setChecked(c.get("local_server_autostart") == "1")
+        self._reload_profiles()
         self.game_dir.setText(c.get("game_dir"))
         self.prefix.setText(str(c.prefix))
         self.browser_redirect.setChecked(c.get("browser_redirect") != "0")
@@ -623,7 +734,17 @@ class SettingsDialog(QDialog):
         self._reload_servers()
 
     def apply(self) -> None:
+        self._collect()
+        self.work.save()
+
+    def _collect(self) -> None:
+        """Copy the fields into the working config (not saved yet)."""
         c = self.work
+        accent = self.accent.currentData()
+        c.set("accent", "" if accent == DEFAULT_ACCENT else (accent if accent != "custom" else c.get("accent")))
+        c.set("local_server_dir", self.local_dir.text().strip())
+        c.set("java", self.java.text().strip() or "java")
+        c.set("local_server_autostart", "1" if self.local_autostart.isChecked() else "0")
         proton = self.proton.currentText().strip()
         c.set("proton", "" if proton == AUTO_PROTON else proton)  # empty = automatic
         c.set("prefix", self.prefix.text().strip())
@@ -632,9 +753,129 @@ class SettingsDialog(QDialog):
         c.set("patch_source", self.patch_source.currentData())
         c.set("patch_file", self.patch_file.text().strip())
         c.set("background", self.background.text().strip())
-        c.save()
 
     # -- behaviour -----------------------------------------------------------------
+    @staticmethod
+    def _swatch(color: str) -> QIcon:
+        pix = QPixmap(16, 16)
+        pix.fill(QColor(color))
+        return QIcon(pix)
+
+    def _set_accent(self, color: str) -> None:
+        color = QColor(color or DEFAULT_ACCENT).name() if QColor(color or DEFAULT_ACCENT).isValid() \
+            else DEFAULT_ACCENT
+        idx = self.accent.findData(color)
+        if idx < 0:
+            idx = self.accent.count() - 1  # "Custom…" entry, shown with the colour
+            self.accent.insertItem(idx, self._swatch(color), f"Custom {color}", color)
+        self.accent.setCurrentIndex(idx)
+
+    def _accent_picked(self, idx: int) -> None:
+        if self.accent.itemData(idx) != "custom":
+            return
+        c = QColorDialog.getColor(QColor(self.work.get("accent") or DEFAULT_ACCENT), self, "Accent colour")
+        self._set_accent(c.name() if c.isValid() else (self.work.get("accent") or DEFAULT_ACCENT))
+
+    # profiles
+    def _reload_profiles(self, select: str | None = None):
+        self.profile_list.clear()
+        active = self.work.active_profile()
+        for name in self.work.profiles():
+            item = QListWidgetItem(name + ("    —    active" if name == active else ""))
+            item.setSizeHint(QSize(0, 36))
+            item.setData(Qt.UserRole, name)
+            self.profile_list.addItem(item)
+            if name == (select or active):
+                self.profile_list.setCurrentItem(item)
+
+    def _selected_profile(self) -> str | None:
+        item = self.profile_list.currentItem()
+        return item.data(Qt.UserRole) if item else None
+
+    def _ask_profile_name(self, title: str, text: str = "") -> str | None:
+        name, ok = QInputDialog.getText(self, title, "Profile name:", text=text)
+        name = name.strip().replace("[", "").replace("]", "")
+        if not ok or not name:
+            return None
+        if name in self.work.profiles() and name != text:
+            QMessageBox.warning(self, APP_NAME, f"A profile named '{name}' already exists.")
+            return None
+        return name
+
+    def _new_profile(self):
+        name = self._ask_profile_name("New profile")
+        if name:
+            self._collect()
+            self.work.save_profile(name)
+            self._reload_profiles(select=name)
+
+    def _switch_profile(self):
+        name = self._selected_profile()
+        if name and name != self.work.active_profile():
+            self._collect()
+            self.work.switch_profile(name)
+            self._load()
+
+    def _rename_profile(self):
+        old = self._selected_profile()
+        new = old and self._ask_profile_name("Rename profile", old)
+        if new:
+            self.work.rename_profile(old, new)
+            self._reload_profiles(select=new)
+
+    def _remove_profile(self):
+        name = self._selected_profile()
+        if name and QMessageBox.question(self, "Remove profile", f"Remove profile '{name}'? The "
+                                         "settings in use stay as they are.") == QMessageBox.Yes:
+            self.work.remove_profile(name)
+            self._reload_profiles()
+
+    # local server
+    def _local_folder(self) -> Path:
+        return Path(self.local_dir.text().strip() or local_server.DEFAULT_DIR).expanduser()
+
+    def _check_local(self):
+        folder, java = self._local_folder(), self.java.text().strip() or "java"
+        self.local_state.setText("Checking…")
+
+        def show(found):
+            jar, issues = found
+            head = f"Server: {jar.name}" if jar else "Server: not downloaded yet"
+            if issues:
+                body = "<br>".join("✘ " + i for i in issues)
+                body += (f'<br>Help: <a href="{local_server.SETUP_GUIDE}">server setup guide</a>')
+            else:
+                body = "✔ Ready. Start it with ☰ → Start local server."
+            self.local_state.setText(f"{head}<br>{body}")
+        run_bg(lambda: (local_server.find_jar(folder), local_server.problems(folder, java)), show,
+               owner=self)
+
+    def _run_download(self, work, done_text: str):
+        self.dl_server.setEnabled(False)
+        self.dl_res.setEnabled(False)
+
+        def finish(result):
+            self.dl_server.setEnabled(True)
+            self.dl_res.setEnabled(True)
+            QMessageBox.information(self, APP_NAME, done_text.format(result=result))
+            self._check_local()
+
+        def fail(msg):
+            self.dl_server.setEnabled(True)
+            self.dl_res.setEnabled(True)
+            self.local_state.setText(f"✘ {msg}")
+        run_bg(work, finish, fail, owner=self)
+
+    def _download_server(self):
+        folder = self._local_folder()
+        self._run_download(lambda: local_server.download_server(folder, self.progress.emit),
+                           "Server {result} is ready in " + str(folder) + ".")
+
+    def _download_resources(self):
+        folder = self._local_folder()
+        self._run_download(lambda: local_server.download_resources(folder, self.progress.emit),
+                           "The resource pack is ready.")
+
     def _clear_browser_cache(self):
         text = self.game_dir.text().strip()
         if not text:
@@ -796,6 +1037,7 @@ class MainWindow(QMainWindow):
         self.cfg = cfg
         self.proc: subprocess.Popen | None = None
         self.browser_session: browser_proxy.Session | None = None
+        self.local = local_server.LocalServer()
         self.patch_info: patch.PatchInfo | None = None
         self.server_version = ""
         self.server_online: bool | None = None  # None until the first status check answers
@@ -842,6 +1084,10 @@ class MainWindow(QMainWindow):
 
         self.status_timer = QTimer(self, interval=10_000, timeout=self.refresh_status)
         self.status_timer.start()
+        self.refresh_local_state()
+        self.refresh_profile_state()
+        if cfg.get("local_server_autostart") == "1":
+            QTimer.singleShot(0, lambda: self.start_local_server(quiet=True))
         self.proc_timer = QTimer(self, interval=1_000, timeout=self.poll_game)
 
     # -- construction ------------------------------------------------------------
@@ -869,6 +1115,8 @@ class MainWindow(QMainWindow):
             v.addSpacing(14)
         v.addWidget(self._side_button("folder", "Open game folder", self.open_game_folder))
         v.addWidget(self._side_button("log", "Open game log", lambda: open_path(paths.GAME_LOG)))
+        v.addWidget(self._side_button("user", "Account page: create an account or change the "
+                                      "password", self.open_account_page))
         v.addStretch()
         v.addWidget(self._side_button(
             "link", "GCLauncher on GitHub", lambda: QDesktopServices.openUrl(QUrl(REPO_URL))))
@@ -959,6 +1207,10 @@ class MainWindow(QMainWindow):
         self.game_state = row(2, "Game")
         self.patch_label = row(3, "Patch")
         self.proton_label = row(4, "Proton")
+        self.profile_label = row(5, "Profile")
+        self.local_label = row(6, "This PC")
+        self._row_keys = {lbl: g.itemAtPosition(r, 0).widget() for r, lbl in
+                          ((5, self.profile_label), (6, self.local_label))}
         g.setColumnStretch(1, 1)
         return card
 
@@ -993,7 +1245,7 @@ class MainWindow(QMainWindow):
         self.play.clicked.connect(self.on_launch_clicked)
         launch_row.addWidget(self.play)
         self.menu_btn = QToolButton(objectName="menubtn")
-        self.menu_btn.setIcon(svg_icon("menu", "#3a2d0b"))
+        self.menu_btn.setIcon(svg_icon("menu", accent_colors(self.cfg.get("accent"))[3]))
         self.menu_btn.setIconSize(QSize(24, 24))
         self.menu_btn.setToolTip("Quick actions")
         self.menu_btn.setCursor(Qt.PointingHandCursor)
@@ -1017,6 +1269,12 @@ class MainWindow(QMainWindow):
         self.act_proton = m.addAction("Download / update dwproton", self.download_proton)
         self.act_webcache = m.addAction("Clear in-game browser cache", self.clear_browser_cache)
         m.addSeparator()
+        self.profile_menu = m.addMenu("Profile")
+        m.addAction("Open account page", self.open_account_page)
+        self.act_local = m.addAction("Start local server", self.toggle_local_server)
+        m.addAction("Open local server log", lambda: open_path(local_server.log_file(
+            Path(self.cfg.get("local_server_dir")).expanduser())))
+        m.addSeparator()
         m.addAction("Open game folder", self.open_game_folder)
         m.addAction("Open game log", lambda: open_path(paths.GAME_LOG))
         m.addAction("Open Wine prefix", lambda: open_path(self.cfg.prefix))
@@ -1032,6 +1290,17 @@ class MainWindow(QMainWindow):
             act.setEnabled(idle)
         gd = self.cfg.game_dir
         self.act_restore.setEnabled(idle and bool(gd) and patch.is_applied(gd))
+        self.act_local.setText("Stop local server" if self.local.running() else "Start local server")
+        self.profile_menu.clear()
+        active = self.cfg.active_profile()
+        for name in self.cfg.profiles():
+            act = self.profile_menu.addAction(name, lambda n=name: self.switch_profile(n))
+            act.setCheckable(True)
+            act.setChecked(name == active)
+            act.setEnabled(idle)
+        if self.cfg.profiles():
+            self.profile_menu.addSeparator()
+        self.profile_menu.addAction("Manage profiles…", lambda: self.open_settings("Profiles"))
 
     # -- self update -------------------------------------------------------------
     def _on_update_check(self, up):
@@ -1143,6 +1412,7 @@ class MainWindow(QMainWindow):
 
     @Slot()
     def refresh_status(self):
+        self.refresh_local_state()
         srv = self.current_server()
         if not srv:
             self.status.setText("No server yet — add one with ＋.")
@@ -1229,6 +1499,103 @@ class MainWindow(QMainWindow):
                 lbl.setWordWrap(True)
                 v.addWidget(lbl)
         return entry
+
+    # -- account page, profiles, local server --------------------------------------------
+    def open_account_page(self):
+        srv = self.current_server()
+        if not srv:
+            self.play_hint.setText("Add a server first.")
+            return
+        QDesktopServices.openUrl(QUrl(f"{srv.base_url}/account"))
+
+    def switch_profile(self, name: str):
+        if self.proc:
+            return
+        self.cfg.switch_profile(name)
+        self.cfg.save()
+        self.play_hint.setText(f"Profile: {name}")
+        self._reload_all()
+
+    def refresh_profile_state(self):
+        name = self.cfg.active_profile()
+        self.profile_label.setText(name)
+        for w in (self.profile_label, self._row_keys[self.profile_label]):
+            w.setVisible(bool(name))
+
+    def refresh_local_state(self):
+        folder = Path(self.cfg.get("local_server_dir")).expanduser()
+        running = self.local.running()
+        show = running or local_server.find_jar(folder) is not None
+        for w in (self.local_label, self._row_keys[self.local_label]):
+            w.setVisible(show)
+        if running:
+            self.local_label.setText('<span style="color:#5fd38d">●</span> local server running')
+        elif self.local.crashed():
+            self.local_label.setText('<span style="color:#ef6b6b">●</span> local server stopped with '
+                                     "an error (☰ → Open local server log)")
+        else:
+            self.local_label.setText('<span style="color:#9aa0b0">●</span> local server stopped '
+                                     "(☰ → Start local server)")
+
+    def toggle_local_server(self):
+        if self.local.running():
+            self.stop_local_server()
+        else:
+            self.start_local_server()
+
+    def start_local_server(self, quiet: bool = False):
+        folder = Path(self.cfg.get("local_server_dir")).expanduser()
+        java = self.cfg.get("java") or "java"
+
+        def checked(issues):
+            if issues:
+                if quiet:
+                    self.play_hint.setText("Local server not started: " + issues[0])
+                    return
+                box = QMessageBox(QMessageBox.Warning, APP_NAME,
+                                  "The local server cannot start yet:\n\n• " + "\n• ".join(issues),
+                                  parent=self)
+                settings = box.addButton("Open settings", QMessageBox.AcceptRole)
+                box.addButton(QMessageBox.Close)
+                box.exec()
+                if box.clickedButton() is settings:
+                    self.open_settings("Local server")
+                return
+            try:
+                self.local.start(folder, java)
+            except local_server.LocalServerError as e:
+                self.play_hint.setText(f"Local server: {e}")
+                return
+            self._use_local_server()
+            self.play_hint.setText("Local server starting… the first start takes a minute. "
+                                   "Launch turns on once it answers.")
+            self.refresh_local_state()
+        run_bg(lambda: local_server.problems(folder, java), checked, owner=self)
+
+    def _use_local_server(self):
+        """Select the "This PC" server entry, adding it the first time."""
+        name = "This PC"
+        if not any(s.host in ("127.0.0.1", "localhost") and s.port == local_server.DISPATCH_PORT
+                   for s in self.cfg.servers()):
+            self.cfg.save_server(Server(name, "127.0.0.1", local_server.DISPATCH_PORT))
+        local = next(s for s in self.cfg.servers()
+                     if s.host in ("127.0.0.1", "localhost") and s.port == local_server.DISPATCH_PORT)
+        self.cfg.set("active_server", local.name)
+        self.cfg.save()
+        self.reload_servers(select=local.name)
+
+    def stop_local_server(self):
+        if self.proc:
+            QMessageBox.information(self, APP_NAME, "Close the game before stopping the local server.")
+            return
+        self.play_hint.setText("Stopping the local server…")
+        local = self.local
+
+        def done(_):
+            self.play_hint.setText("Local server stopped.")
+            self.refresh_local_state()
+            self.refresh_status()
+        run_bg(local.stop, done, owner=self)
 
     def clear_browser_cache(self):
         gd = self.cfg.game_dir
@@ -1411,9 +1778,17 @@ class MainWindow(QMainWindow):
             dlg.deleteLater()
         # Reload from disk so raw config.ini edits take effect, then refresh the UI.
         self.cfg = Config()
+        self._reload_all()
+
+    def _reload_all(self):
+        accent = self.cfg.get("accent")
+        QApplication.instance().setStyleSheet(build_style(accent))
+        self.menu_btn.setIcon(svg_icon("menu", accent_colors(accent)[3]))
         self.bg.set_image(self.cfg.get("background"))
         self.reload_servers()
         self.load_patch(online=False)
+        self.refresh_profile_state()
+        self.refresh_local_state()
 
     def closeEvent(self, e):  # noqa: N802
         if self.proc and self.proc.poll() is None:
@@ -1421,6 +1796,14 @@ class MainWindow(QMainWindow):
                                     "so the launcher can restore the original files.")
             e.ignore()
             return
+        if self.local.running():
+            self.play_hint.setText("Stopping the local server…")
+            QApplication.setOverrideCursor(Qt.WaitCursor)
+            QApplication.processEvents()
+            try:
+                self.local.stop()
+            finally:
+                QApplication.restoreOverrideCursor()
         super().closeEvent(e)
 
 
@@ -1449,7 +1832,8 @@ def main() -> int:
     if paths.ICON.is_file():
         app.setWindowIcon(QIcon(str(paths.ICON)))
     app.setFont(QFont(app.font().family(), 10))
-    app.setStyleSheet(STYLE)
-    win = MainWindow(Config())
+    cfg = Config()
+    app.setStyleSheet(build_style(cfg.get("accent")))
+    win = MainWindow(cfg)
     win.show()
     return app.exec()
