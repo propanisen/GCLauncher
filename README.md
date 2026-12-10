@@ -96,7 +96,7 @@ The main window shows:
 - **Status** — the selected server (online, ping, game version, players), the game folder, the
   patch and the Proton build. ＋ and ✎ next to the server list add or edit a server directly.
 - **☰ next to Launch** — quick actions: update the patch, restore the original game files after
-  a crash, download or update dwproton, and open the game folder, game log, Wine prefix or
+  a crash, download or update dwproton, clear the in-game browser cache, and open the game folder, game log, Wine prefix or
   config folder.
 
 Every setting is behind the ⚙ button.
@@ -126,6 +126,9 @@ addresses pass through unchanged.
 - The certificate is made on your machine
   (`~/.local/share/gclauncher/browser-ca`) and is only valid for HoYoverse's domains.
 - The very first launch creates the Wine prefix, so the redirect works from the second launch on.
+- The game's browser keeps pages in a cache and would show HoYoverse's saved page without asking
+  the network. GCLauncher empties that cache (only the cache; logins and settings stay) when the
+  game starts and closes. **☰ → Clear in-game browser cache** does it by hand.
 - Turn it off under *Settings → Game → Account pages*. The proxy's log is
   `~/.local/state/gclauncher/browser-proxy.log`.
 - Needs a server with the account page (Grasscutter 7.2.0 from v7.2.0-26 on).

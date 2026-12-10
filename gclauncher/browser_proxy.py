@@ -24,6 +24,7 @@ import datetime
 import hashlib
 import os
 import re
+import shutil
 import ssl
 import struct
 import threading
@@ -205,11 +206,20 @@ async def _read_request(reader):
     return method, target, headers, body
 
 
-def _response(status, reason, headers, data, keep_alive: bool) -> bytes:
+_CACHE_HEADERS = {"cache-control", "expires", "etag", "last-modified", "age", "pragma"}
+
+
+def _response(status, reason, headers, data, keep_alive: bool, no_store: bool = False) -> bytes:
+    """no_store: the browser must not keep the answer, or it would show the server's page under
+    HoYoverse's address even after the redirect is off."""
     out = [f"HTTP/1.1 {status} {reason}"]
     for k, v in headers:
-        if k.lower() not in _HOP and k.lower() != "content-encoding":
-            out.append(f"{k}: {v}")
+        name = k.lower()
+        if name in _HOP or name == "content-encoding" or (no_store and name in _CACHE_HEADERS):
+            continue
+        out.append(f"{k}: {v}")
+    if no_store:
+        out.append("Cache-Control: no-store")
     out.append(f"Content-Length: {len(data)}")
     out.append("Connection: " + ("keep-alive" if keep_alive else "close"))
     return ("\r\n".join(out) + "\r\n\r\n").encode("latin-1") + data
@@ -254,7 +264,7 @@ class BrowserProxy:
             except Exception as e:  # noqa: BLE001
                 status, reason, rh, data = 502, "Bad Gateway", [], str(e).encode()
             log(f"{host} {method} {target[:100]} -> server {status}")
-            writer.write(_response(status, reason, rh, data, keep_alive=True))
+            writer.write(_response(status, reason, rh, data, keep_alive=True, no_store=True))
             await writer.drain()
         writer.close()
 
@@ -288,13 +298,14 @@ class BrowserProxy:
         # Plain HTTP with an absolute URL.
         parts = urlsplit(target)
         path = (parts.path or "/") + ("?" + parts.query if parts.query else "")
-        url = self.server + path if is_hoyoverse(parts.hostname or "") else target
+        ours = is_hoyoverse(parts.hostname or "")
+        url = self.server + path if ours else target
         try:
             status, reason, rh, data = await asyncio.to_thread(_forward, url, method, headers,
                                                                body)
         except Exception as e:  # noqa: BLE001
             status, reason, rh, data = 502, "Bad Gateway", [], str(e).encode()
-        writer.write(_response(status, reason, rh, data, keep_alive=False))
+        writer.write(_response(status, reason, rh, data, keep_alive=False, no_store=ours))
         await writer.drain()
         writer.close()
 
@@ -409,6 +420,21 @@ class _Reg:
             i += 1
         return i
 
+    def _value(self, key: str, name: str) -> tuple[int, int] | None:
+        """Line span of a value; Wine wraps long hex values onto lines ending in a backslash."""
+        start = self._find(key)
+        if start is None:
+            return None
+        prefix = f'"{name}"='.lower()
+        end = self._end(start)
+        for i in range(start + 1, end):
+            if self.lines[i].lower().startswith(prefix):
+                j = i
+                while j + 1 < end and self.lines[j].rstrip().endswith("\\"):
+                    j += 1
+                return i, j + 1
+        return None
+
     def set(self, key: str, name: str, value: str) -> None:
         start = self._find(key)
         if start is None:
@@ -416,32 +442,24 @@ class _Reg:
                 self.lines.append("")
             self.lines += [f"[{key}] {int(time.time())}", f'"{name}"={value}', ""]
             return
-        end = self._end(start)
-        prefix = f'"{name}"='.lower()
-        for i in range(start + 1, end):
-            if self.lines[i].lower().startswith(prefix):
-                self.lines[i] = f'"{name}"={value}'
-                return
-        self.lines.insert(end, f'"{name}"={value}')
+        span = self._value(key, name)
+        if span:
+            self.lines[span[0]:span[1]] = [f'"{name}"={value}']
+        else:
+            self.lines.insert(self._end(start), f'"{name}"={value}')
 
     def delete(self, key: str, name: str) -> None:
-        start = self._find(key)
-        if start is None:
-            return
-        end = self._end(start)
-        prefix = f'"{name}"='.lower()
-        self.lines[start + 1:end] = [l for l in self.lines[start + 1:end]
-                                     if not l.lower().startswith(prefix)]
+        span = self._value(key, name)
+        if span:
+            del self.lines[span[0]:span[1]]
 
     def get(self, key: str, name: str) -> str | None:
-        start = self._find(key)
-        if start is None:
+        """The value with Wine's line wrapping removed."""
+        span = self._value(key, name)
+        if not span:
             return None
-        prefix = f'"{name}"='.lower()
-        for line in self.lines[start + 1:self._end(start)]:
-            if line.lower().startswith(prefix):
-                return line.split("=", 1)[1]
-        return None
+        raw = "".join(l.strip().removesuffix("\\") for l in self.lines[span[0]:span[1]])
+        return raw.split("=", 1)[1]
 
     def drop(self, key: str) -> None:
         start = self._find(key)
@@ -529,11 +547,31 @@ def is_installed(prefix: Path) -> bool:
     return (reg.get(_INET, "ProxyServer") or "").startswith('"127.0.0.1:')
 
 
+def clear_browser_cache(game_dir: Path | None) -> None:
+    """Empty the in-game browser's HTTP cache.
+
+    The browser keeps HoYoverse's account page in it and then shows that copy without asking the
+    network, so the proxy never sees the request. Only the HTTP cache goes; the browser rebuilds
+    it, and logins, settings and local storage stay.
+    """
+    if not game_dir:
+        return
+    for cache in Path(game_dir).glob("*_Data/webCaches/*/Cache"):
+        try:
+            shutil.rmtree(cache)
+            log(f"cleared the in-game browser cache {cache}")
+        except OSError as e:
+            log(f"could not clear {cache}: {e}")
+
+
 class Session:
     """One game run: proxy up and the prefix pointed at it; close() undoes both."""
 
-    def __init__(self, prefix: Path, server_base_url: str, server_host: str):
+    def __init__(self, prefix: Path, server_base_url: str, server_host: str,
+                 game_dir: Path | None = None):
         self.prefix = prefix
+        self.game_dir = game_dir
+        clear_browser_cache(game_dir)
         self.proxy = BrowserProxy(server_base_url)
         port = self.proxy.start()
         try:
@@ -544,8 +582,10 @@ class Session:
 
     def close(self, wait: float = 30) -> bool:
         """Wait for Wine to exit, remove the prefix entries, stop the proxy."""
-        wait_for_wine_exit(self.prefix, wait)
+        exited = wait_for_wine_exit(self.prefix, wait)
         done = uninstall(self.prefix)
+        if exited:
+            clear_browser_cache(self.game_dir)  # so a later run without the redirect sees HoYoverse's page
         self.proxy.stop()
         if not done:
             log("Wine still ran; the prefix entries are removed at the next launcher start")

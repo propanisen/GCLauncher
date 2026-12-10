@@ -157,8 +157,7 @@ QDialog#light QLineEdit, QDialog#light QSpinBox, QDialog#light QPlainTextEdit {{
 _SVG = {
     "folder": '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
     "log": '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
-    "gear": '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3'
-            'M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
+    "gear": None,  # built by _cog() below
     "link": '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
     "close": '<path d="M6 6l12 12M18 6L6 18"/>',
     "plus": '<path d="M12 5v14M5 12h14"/>',
@@ -166,6 +165,22 @@ _SVG = {
     "menu": '<path d="M4 7h16M4 12h16M4 17h16"/>',
     "refresh": '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
 }
+
+
+def _cog(teeth: int = 8, outer: float = 9.5, inner: float = 7.2, hole: float = 3.0) -> str:
+    """A cog outline: a ring with square teeth, so it reads as "settings" at a glance."""
+    import math
+    pts = []
+    step = 2 * math.pi / teeth
+    for i in range(teeth):
+        a = i * step - math.pi / 2
+        for da, r in ((-0.30, inner), (-0.18, outer), (0.18, outer), (0.30, inner)):
+            pts.append((12 + r * math.cos(a + da * step * 1.6), 12 + r * math.sin(a + da * step * 1.6)))
+    d = "M" + " L".join(f"{x:.2f} {y:.2f}" for x, y in pts) + "Z"
+    return f'<path d="{d}"/><circle cx="12" cy="12" r="{hole}"/>'
+
+
+_SVG["gear"] = _cog()
 
 
 def svg_icon(name: str, color: str = "#ffffff", size: int = 48) -> QIcon:
@@ -482,6 +497,10 @@ class SettingsDialog(QDialog):
                       "game closes.", objectName="muted")
         note.setWordWrap(True)
         v.addWidget(note)
+        clear = QPushButton("Clear in-game browser cache")
+        clear.setToolTip("Use this if a page in the game still looks old. Logins and settings stay.")
+        clear.clicked.connect(self._clear_browser_cache)
+        v.addWidget(clear, alignment=Qt.AlignLeft)
         v.addStretch()
         return w
 
@@ -616,6 +635,14 @@ class SettingsDialog(QDialog):
         c.save()
 
     # -- behaviour -----------------------------------------------------------------
+    def _clear_browser_cache(self):
+        text = self.game_dir.text().strip()
+        if not text:
+            QMessageBox.information(self, APP_NAME, "Set the game folder first.")
+            return
+        browser_proxy.clear_browser_cache(Path(text).expanduser())
+        QMessageBox.information(self, APP_NAME, "In-game browser cache cleared.")
+
     def _update_game_state(self):
         text = self.game_dir.text().strip()
         self.game_state.setText(game_state_text(Path(text).expanduser() if text else None))
@@ -988,6 +1015,7 @@ class MainWindow(QMainWindow):
         self.act_patch = m.addAction("Update patch now", lambda: self.load_patch(online=True))
         self.act_restore = m.addAction("Restore original game files", self.restore_game_files)
         self.act_proton = m.addAction("Download / update dwproton", self.download_proton)
+        self.act_webcache = m.addAction("Clear in-game browser cache", self.clear_browser_cache)
         m.addSeparator()
         m.addAction("Open game folder", self.open_game_folder)
         m.addAction("Open game log", lambda: open_path(paths.GAME_LOG))
@@ -1000,7 +1028,7 @@ class MainWindow(QMainWindow):
 
     def _update_quick_menu(self):
         idle = self.proc is None
-        for act in (self.act_patch, self.act_restore, self.act_proton):
+        for act in (self.act_patch, self.act_restore, self.act_proton, self.act_webcache):
             act.setEnabled(idle)
         gd = self.cfg.game_dir
         self.act_restore.setEnabled(idle and bool(gd) and patch.is_applied(gd))
@@ -1202,6 +1230,14 @@ class MainWindow(QMainWindow):
                 v.addWidget(lbl)
         return entry
 
+    def clear_browser_cache(self):
+        gd = self.cfg.game_dir
+        if not gd:
+            self.play_hint.setText("Set the game folder first.")
+            return
+        browser_proxy.clear_browser_cache(gd)
+        self.play_hint.setText("In-game browser cache cleared. Pages load fresh on the next start.")
+
     def recover_crashed_session(self):
         gd = self.cfg.game_dir
         if gd and patch.is_applied(gd):
@@ -1312,7 +1348,8 @@ class MainWindow(QMainWindow):
         if self.cfg.get("browser_redirect") == "0":
             return ""
         try:
-            self.browser_session = browser_proxy.Session(self.cfg.prefix, srv.base_url, srv.host)
+            self.browser_session = browser_proxy.Session(self.cfg.prefix, srv.base_url, srv.host,
+                                                         self.cfg.game_dir)
             return ""
         except browser_proxy.ProxyError as e:
             browser_proxy.log(f"not started: {e}")
