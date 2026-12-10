@@ -10,11 +10,12 @@ as dark panels over the dimmed window.
 from __future__ import annotations
 
 import configparser
+import html
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QObject, QPointF, QRectF, QSize, Qt, QTimer, QUrl, Signal, Slot
+from PySide6.QtCore import QByteArray, QLibraryInfo, QObject, QPointF, QRectF, QSize, Qt, QTimer, QTranslator, QUrl, Signal, Slot
 from PySide6.QtGui import (QColor, QDesktopServices, QFont, QFontMetrics, QIcon, QLinearGradient,
                            QPainter, QPainterPath, QPalette, QPen, QPixmap)
 from PySide6.QtSvg import QSvgRenderer
@@ -26,7 +27,7 @@ from PySide6.QtWidgets import (
 )
 from shiboken6 import isValid
 
-from . import (APP_NAME, PATCH_REPO, __version__, backup, browser_proxy, exe_icon, java_runtime,
+from . import (APP_NAME, PATCH_REPO, __version__, android_mirror, backup, browser_proxy, exe_icon, java_runtime,
                local_server, mongodb, news, paths, patch, runner, server, updater, wallpapers)
 from .config import Config, Server
 from . import i18n
@@ -411,6 +412,57 @@ def open_url(url: str) -> None:
     QDesktopServices.openUrl(QUrl(url))
 
 
+MIRROR_PARTS = {android_mirror.RESOURCES: N_("resources"), android_mirror.GAME_DATA: N_("game data"),
+                android_mirror.SILENCE_DATA: N_("silence data")}
+
+
+def android_mirror_text(result: "android_mirror.MirrorCheck") -> str:
+    """Rich text that says whether a folder holds the Android 7.2 game data, and what is missing."""
+    if result.parent_hint:
+        return tr('<span style="color:#ef6b6b">✘ This is a sub-folder of the Android data.</span> '
+                  'Choose the folder above it: {folder}').format(folder=html.escape(str(result.parent_hint)))
+    if not result.is_mirror:
+        return tr('<span style="color:#ef6b6b">✘ No Android game data in this folder.</span> It must contain '
+                  'the folders client_game_res and client_design_data (see the mirror guide).')
+    if result.complete:
+        url = f"http://{local_server.lan_ip() or '127.0.0.1'}:{local_server.DISPATCH_PORT}/mirror"
+        return tr('<span style="color:#7ee2a0">✔ Android 7.2 game data complete ({count} files, {size} GB)</span>'
+                  ' · phones download it from {url}').format(count=result.listed, size=round(result.size / 2**30),
+                                                              url=url)
+    lines = []
+    parts = ", ".join(tr(MIRROR_PARTS[p]) for p in dict.fromkeys(result.missing_parts))
+    if parts:
+        lines.append(tr('<span style="color:#f5b83d">⚠ Missing: {parts}</span>').format(parts=parts))
+    if result.missing:
+        lines.append(tr('<span style="color:#f5b83d">⚠ {missing} of {count} files are missing or have the '
+                        'wrong size</span>').format(missing=result.missing, count=result.listed))
+    lines.append(tr("Phones can only download what is there. Complete the folder with the mirror guide."))
+    return "<br>".join(lines)
+
+
+def ask(parent: QWidget | None, title: str, text: str) -> bool:
+    """Yes/no question with buttons in the launcher's language (Qt has no Thai, Vietnamese or
+    Indonesian translation of its own buttons)."""
+    box = QMessageBox(QMessageBox.Question, title, text, parent=parent)
+    yes = box.addButton(tr("Yes"), QMessageBox.YesRole)
+    box.setDefaultButton(yes)
+    box.addButton(tr("No"), QMessageBox.NoRole)
+    box.exec()
+    return box.clickedButton() is yes
+
+
+def install_qt_translation(app: QApplication, code: str) -> None:
+    """Qt's own texts (context menus, file dialogs) in the launcher's language, where Qt has them."""
+    name = {"pt": "pt_BR"}.get(code, code)
+    old = app.property("qt_translator")
+    if old is not None:
+        app.removeTranslator(old)
+    translator = QTranslator(app)
+    if code != "en" and translator.load(f"qtbase_{name}", QLibraryInfo.path(QLibraryInfo.TranslationsPath)):
+        app.installTranslator(translator)
+        app.setProperty("qt_translator", translator)
+
+
 def game_state_text(game_dir: Path | None, server_version: str = "") -> str:
     """One-line description of the game folder (rich text)."""
     exe = patch.find_game_exe(game_dir)
@@ -670,6 +722,22 @@ class SettingsDialog(QDialog):
         row.addWidget(b)
         return row
 
+    def _check_android(self):
+        text = self.android_mirror.text().strip()
+        if not text:
+            self.android_state.setText("")
+            return
+        folder = Path(text).expanduser()
+        if not folder.is_dir():
+            self.android_state.setText(tr('<span style="color:#ef6b6b">✘ this folder does not exist</span>'))
+            return
+        self.android_state.setText(tr("Checking…"))
+
+        def show(result):
+            if self.android_mirror.text().strip() == text:
+                self.android_state.setText(android_mirror_text(result))
+        run_bg(lambda: android_mirror.check(folder), show, owner=self)
+
     # -- pages ---------------------------------------------------------------------
     def _page_general(self) -> QWidget:
         w, v = self._page("General")
@@ -851,6 +919,12 @@ class SettingsDialog(QDialog):
         self.android_mirror.setPlaceholderText(tr("Folder with the Android 7.2 game data; empty = phones "
                                                "download from the official server"))
         v.addLayout(self._with_browse(self.android_mirror, folder=True))
+        self.android_state = QLabel("", objectName="muted", wordWrap=True)
+        self.android_state.setTextFormat(Qt.RichText)
+        v.addWidget(self.android_state)
+        self._android_timer = QTimer(self, singleShot=True, interval=400)
+        self._android_timer.timeout.connect(self._check_android)
+        self.android_mirror.textChanged.connect(lambda _t: self._android_timer.start())
         v.addWidget(QLabel(tr('Phones then download the game data (about 78 GB) from this PC. How to fill the folder: <a href="{ANDROID_MIRROR_GUIDE}">mirror guide</a>. Phones need to reach this PC: open TCP 8088 and UDP 22101 in the firewall. Takes effect when the local server starts.').format(ANDROID_MIRROR_GUIDE=ANDROID_MIRROR_GUIDE), objectName="muted",
                            wordWrap=True, openExternalLinks=True))
 
@@ -1104,7 +1178,7 @@ class SettingsDialog(QDialog):
 
     def _remove_profile(self):
         name = self._selected_profile()
-        if name and QMessageBox.question(self, tr("Remove profile"), tr("Remove profile '{name}'? The settings in use stay as they are.").format(name=name)) == QMessageBox.Yes:
+        if name and ask(self, tr("Remove profile"), tr("Remove profile '{name}'? The settings in use stay as they are.").format(name=name)):
             self.work.remove_profile(name)
             self._reload_profiles()
 
@@ -1197,7 +1271,7 @@ class SettingsDialog(QDialog):
         except backup.BackupError as e:
             QMessageBox.warning(self, APP_NAME, str(e))
             return
-        if QMessageBox.question(self, APP_NAME, tr("Restore the backup from {get}?\n\nIt replaces the local server's accounts and characters. The current database is kept next to it as a copy.").format(get=info.get('created'))) != QMessageBox.Yes:
+        if not ask(self, APP_NAME, tr("Restore the backup from {get}?\n\nIt replaces the local server's accounts and characters. The current database is kept next to it as a copy.").format(get=info.get('created'))):
             return
         folder = self._local_folder()
         self.local_state.setText(tr("Restoring…"))
@@ -1274,7 +1348,7 @@ class SettingsDialog(QDialog):
 
     def _remove_server(self):
         srv = self._selected_server()
-        if srv and QMessageBox.question(self, tr("Remove server"), tr("Remove '{name}'?").format(name=srv.name)) == QMessageBox.Yes:
+        if srv and ask(self, tr("Remove server"), tr("Remove '{name}'?").format(name=srv.name)):
             self.work.remove_server(srv.name)
             self._reload_servers()
 
@@ -1896,9 +1970,7 @@ class MainWindow(QMainWindow):
         if self._restart_path:
             self.restart_launcher()
             return
-        if QMessageBox.question(self, APP_NAME,
-                                tr('Download and install GCLauncher v{version}?\nWhen it is done, a restart button appears here.').format(version=up.version)
-                                ) != QMessageBox.Yes:
+        if not ask(self, APP_NAME, tr('Download and install GCLauncher v{version}?\nWhen it is done, a restart button appears here.').format(version=up.version)):
             return
         self.update_btn.setEnabled(False)
         self.update_btn.setText(tr("Downloading update…"))
@@ -2130,7 +2202,7 @@ class MainWindow(QMainWindow):
                 return
             text += (tr("\n\nIt is a server on this PC. Its accounts and world stay in the database, "
                      "and the shared downloads stay for the other servers."))
-        if QMessageBox.question(self, tr("Remove server"), text) == QMessageBox.Yes:
+        if ask(self, tr("Remove server"), text):
             if srv.local_key and srv.local_key != "main":
                 local_server.remove_instance(srv.local_key)
             self.cfg.remove_server(srv.name)
@@ -2240,13 +2312,8 @@ class MainWindow(QMainWindow):
 
     # -- setup assistant -------------------------------------------------------------------
     def _first_run(self):
-        if self.cfg.get("setup_done") == "1":
-            return
-        if self.cfg.game_dir and self.cfg.servers():  # set up before the assistant existed
-            self.cfg.set("setup_done", "1")
-            self.cfg.save()
-            return
-        self.open_wizard()
+        if setup_needed(self.cfg):
+            self.open_wizard()
 
     def open_wizard(self):
         if self.proc:
@@ -2358,7 +2425,7 @@ class MainWindow(QMainWindow):
                                   tr("The local server cannot start yet:\n\n• ") + "\n• ".join(issues),
                                   parent=self)
                 settings = box.addButton(tr("Open settings"), QMessageBox.AcceptRole)
-                box.addButton(QMessageBox.Close)
+                box.addButton(tr("Close"), QMessageBox.RejectRole)
                 box.exec()
                 if box.clickedButton() is settings:
                     self.open_settings("Local server")
@@ -2631,9 +2698,8 @@ class MainWindow(QMainWindow):
         lang = i18n.set_language(self.cfg.get("language"))  # so the question is in it already
         name = i18n.LANGUAGES.get(lang, lang)
         note = tr("The local server stops and starts again with the launcher.") if self.local.running() else ""
-        ask = QMessageBox.question(self, APP_NAME, tr("Restart the launcher now to switch to {language}?")
-                                   .format(language=name) + (f"\n\n{note}" if note else ""))
-        if ask != QMessageBox.Yes:
+        if not ask(self, APP_NAME, tr("Restart the launcher now to switch to {language}?")
+                   .format(language=name) + (f"\n\n{note}" if note else "")):
             i18n.set_language(before)  # this window stays in one language
             self.play_hint.setText(tr("The new language is used from the next start."))
             return
@@ -2717,6 +2783,11 @@ class LanguageDialog(QDialog):
         self.resize(420, 640)
         self._retitle()
 
+    def mousePressEvent(self, e):  # noqa: N802
+        if e.button() == Qt.LeftButton and self.windowHandle():
+            self.windowHandle().startSystemMove()
+        super().mousePressEvent(e)
+
     def code(self) -> str:
         item = self.list.currentItem()
         return item.data(Qt.UserRole) if item else "en"
@@ -2744,6 +2815,17 @@ def _dark_palette() -> QPalette:
     return pal
 
 
+def setup_needed(cfg: Config) -> bool:
+    """True until the setup assistant was finished once."""
+    if cfg.get("setup_done") == "1":
+        return False
+    if cfg.game_dir and cfg.servers():  # set up before the assistant existed
+        cfg.set("setup_done", "1")
+        cfg.save()
+        return False
+    return True
+
+
 def main() -> int:
     paths.ensure_dirs()
     app = QApplication([])
@@ -2763,7 +2845,14 @@ def main() -> int:
         if dlg.exec():
             cfg.set("language", dlg.code())
             cfg.save()
-    i18n.set_language(cfg.get("language"))
+    install_qt_translation(app, i18n.set_language(cfg.get("language")))
+    if setup_needed(cfg):
+        # First start: the setup assistant is its own window, before the main window.
+        from .wizard import SetupWizard
+        wizard = SetupWizard(None, cfg, first_start=True)
+        if not wizard.exec():
+            return 0
+        cfg = Config()
     win = MainWindow(cfg)
     win.show()
     code = app.exec()

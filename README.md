@@ -97,7 +97,9 @@ python3 -m venv .venv
 ## First-run setup
 
 On the very first start the launcher asks for its **language** (your system language is
-preselected). Then a **setup assistant** walks you through everything. The steps are listed on
+preselected). Then the **setup assistant** opens as a window of its own and walks you through
+everything; the main window appears once it is finished. Closing it quits the launcher, and the
+assistant starts again next time. The steps are listed on
 its left; **Next** stays off until a step is complete, and the line next to it says what is
 still missing.
 
@@ -210,6 +212,14 @@ in its `config.json` and, because phones cannot reach `127.0.0.1`, also sets the
 addresses to this PC's address in your network (only where they are still `127.0.0.1` or were
 set by the launcher before). Phones must reach this PC: open TCP `8088` and UDP `22101` in the
 firewall.
+
+The launcher checks the folder before using it:
+- It must hold `client_game_res` and `client_design_data` with the file lists of the mirror guide;
+  any other folder is refused. If you pick one of these two sub-folders, it names the folder above.
+- Every listed file must be there with the right size. Missing parts (e.g. the game data, which
+  only comes from Waydroid) or files are shown; such a folder can still be used, but phones can
+  only download what is there.
+- Only file sizes are read, so the check takes well under a second even for the full 78 GB.
 
 ### The first start is slower
 

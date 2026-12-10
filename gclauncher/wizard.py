@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QButtonGroup, QCheckBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
@@ -19,10 +19,10 @@ from PySide6.QtWidgets import (
     QToolButton, QVBoxLayout, QWidget,
 )
 
-from . import APP_NAME, exe_icon, java_runtime, local_server, mongodb, paths, patch, server
+from . import APP_NAME, android_mirror, exe_icon, java_runtime, local_server, mongodb, paths, patch, server
 from .config import Config, Server
 from .i18n import N_, tr
-from .ui import (ANDROID_MIRROR_GUIDE, INK, ProgressRow, accent_colors, game_state_text, run_bg,
+from .ui import (ANDROID_MIRROR_GUIDE, INK, android_mirror_text, ask, ProgressRow, accent_colors, game_state_text, run_bg,
                  svg_icon)
 
 LOCAL_NAME = N_("This PC")
@@ -267,11 +267,13 @@ TITLES = {WELCOME: N_("Welcome"), GAME: N_("Game folder"), CHOICE: N_("Server"),
 
 class SetupWizard(QDialog):
 
-    def __init__(self, parent, cfg: Config):
+    def __init__(self, parent, cfg: Config, first_start: bool = False):
         super().__init__(parent)
         self.cfg = cfg
+        self.first_start = first_start  # its own window before the main window exists
         self.accent = accent_colors(cfg.get("accent"))[0]
-        self.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
+        self.setWindowTitle(APP_NAME)
+        self.setWindowFlags((Qt.Window if first_start else Qt.Dialog) | Qt.FramelessWindowHint)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setModal(True)
         self.resize(900, 600)
@@ -467,6 +469,11 @@ class SetupWizard(QDialog):
                     return tr("Choose the folder")
                 if not folder.is_dir():
                     return tr("That folder does not exist")
+                result = self._android_result
+                if result is None or result.folder != folder:
+                    return tr("Checking…")
+                if not result.is_mirror:
+                    return tr("Choose a folder with the Android game data")
         elif i == PATCH:
             if self.patch_file_btn.isChecked():
                 f = Path(self.patch_file.text().strip()).expanduser()
@@ -601,6 +608,9 @@ class SetupWizard(QDialog):
         row.addWidget(browse)
         v.addLayout(row)
         self.android_state = self._text(v, "", "muted")
+        self._android_result = None
+        self._android_timer = QTimer(self, singleShot=True, interval=400)
+        self._android_timer.timeout.connect(self._check_android)
         self._text(v, tr('How to fill the folder: <a href="{ANDROID_MIRROR_GUIDE}">mirror guide</a>. Phones must reach this PC: open TCP 8088 and UDP 22101 in the firewall.').format(ANDROID_MIRROR_GUIDE=ANDROID_MIRROR_GUIDE), "muted")
         (self.android_folder if self.cfg.get("android_mirror") else self.android_none).setChecked(True)
         v.addStretch()
@@ -728,6 +738,17 @@ class SetupWizard(QDialog):
             self.android_dir.setText(d)
             self.android_folder.setChecked(True)
 
+    def _check_android(self):
+        folder = self._android_dir()
+        if not (self.android_folder.isChecked() and folder and folder.is_dir()):
+            return
+
+        def show(result):
+            self._android_result = result
+            if self._android_dir() == folder:
+                self._android_changed()
+        run_bg(lambda: android_mirror.check(folder), show, owner=self)
+
     def _android_changed(self):
         use = self.android_folder.isChecked()
         self.android_dir.setEnabled(use)
@@ -735,13 +756,11 @@ class SetupWizard(QDialog):
         if not use:
             self.android_state.setText("")
         elif folder and folder.is_dir():
-            try:
-                count = sum(1 for _ in folder.iterdir())
-            except OSError:
-                count = 0
-            ip = local_server.lan_ip()
-            self.android_state.setText(
-                tr('<span style="color:#7ee2a0">✔ folder found ({count} entries)</span> · phones get it from http://{value}:{DISPATCH_PORT}/mirror').format(count=count, value=ip or '<this PC>', DISPATCH_PORT=local_server.DISPATCH_PORT))
+            if self._android_result is None or self._android_result.folder != folder:
+                self.android_state.setText(tr("Checking…"))
+                self._android_timer.start()
+            else:
+                self.android_state.setText(android_mirror_text(self._android_result))
         elif folder:
             self.android_state.setText(tr('<span style="color:#ef6b6b">✘ this folder does not exist</span>'))
         else:
@@ -800,7 +819,16 @@ class SetupWizard(QDialog):
     def reject(self):
         if self._busy:
             return  # a download is running; closing now would leave half a folder
+        if self.first_start and not ask(self, APP_NAME, tr("Quit the setup? GCLauncher closes, and the setup "
+                                                           "starts again the next time you open it.")):
+            return
         super().reject()
+
+    def mousePressEvent(self, e):  # noqa: N802
+        # Frameless: dragging an empty spot moves the window.
+        if e.button() == Qt.LeftButton and self.windowHandle():
+            self.windowHandle().startSystemMove()
+        super().mousePressEvent(e)
 
     def showEvent(self, e):  # noqa: N802
         p = self.parentWidget()
@@ -808,4 +836,6 @@ class SetupWizard(QDialog):
             geo = p.geometry()
             self.resize(min(900, geo.width() - 60), min(600, geo.height() - 60))
             self.move(geo.center() - self.rect().center())
+        elif self.screen():
+            self.move(self.screen().availableGeometry().center() - self.rect().center())
         super().showEvent(e)

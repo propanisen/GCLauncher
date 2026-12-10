@@ -19,6 +19,7 @@ import zipfile
 from pathlib import Path
 
 from . import archives, java_runtime, mongodb, paths, updater
+from .i18n import tr
 
 SERVER_REPO = "propanisen/Grasscutter"
 RESOURCE_REPO = "https://github.com/propanisen/Grasscutter-Resource.git"
@@ -93,16 +94,17 @@ def problems(folder: Path | None, java: str) -> list[str]:
     java = resolve_java(java)
     out = []
     if not find_jar(folder):
-        out.append("no server yet: press “Download server”")
+        out.append(tr("no server yet: press “{button}”").format(button=tr("Download server")))
     elif not has_resources(folder):
-        out.append("no resource pack yet: press “Download resources”")
+        out.append(tr("no resource pack yet: press “{button}”").format(button=tr("Download resources")))
     major = java_major(java)
     if major is None:
-        out.append("no Java 21 yet: press “Download Java”")
+        out.append(tr("no Java 21 yet: press “{button}”").format(button=tr("Download Java")))
     elif major < 21:
-        out.append(f"Java {major} found, the server needs 21 or newer: press “Download Java”")
+        out.append(tr("Java {major} found, the server needs 21 or newer: press “{button}”")
+                   .format(major=major, button=tr("Download Java")))
     if not mongodb.answers() and not mongodb.mongod_path():
-        out.append("no MongoDB yet: press “Download MongoDB”")
+        out.append(tr("no MongoDB yet: press “{button}”").format(button=tr("Download MongoDB")))
     return out
 
 
