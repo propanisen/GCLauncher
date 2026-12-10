@@ -2264,6 +2264,7 @@ class MainWindow(QMainWindow):
         self.server_online = st.online if st else None
         self.refresh_header()
         self.refresh_game_state()
+        self.refresh_local_state()
         if name and st is None:
             self.refresh_status()
 
@@ -2478,10 +2479,11 @@ class MainWindow(QMainWindow):
         return next((s.name for s in self.cfg.servers() if s.local_key == key), "local server")
 
     def refresh_local_state(self):
-        folder = self._local_base()
         running = self.local.running()
         cur = self.current_server()
-        show = running or local_server.find_jar(folder) is not None or bool(cur and cur.local_key)
+        # Only for a server on this PC; with a server elsewhere selected the line shows up only
+        # while one here still runs, so it can be stopped.
+        show = running or bool(cur and cur.local_key)
         for w in (self.local_label, self._row_keys[self.local_label], self.local_btn):
             w.setVisible(show)
         key = self.local.key if running else self._local_key()

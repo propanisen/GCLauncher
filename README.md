@@ -141,8 +141,8 @@ changed one by one under ⚙.
   read it on GitHub. It shows the last list it got when GitHub cannot be reached.
 - **Right** — links to the projects on GitHub (server, launcher, Android app, resource pack,
   client patch, issues) and to your server's account page.
-- **Status** — the game folder, the patch, the Proton build, the active profile and the local
-  server. For a server elsewhere (address or URL) the *Server* line shows whether it is online,
+- **Status** — the game folder, the patch, the Proton build, the active profile and, when a
+  server on this PC is selected (or one still runs), the *This PC* line. For a server elsewhere (address or URL) the *Server* line shows whether it is online,
   how many players are on it and the ping. **Start Game** starts the game; for a server on this PC that is not running it says
   **Start server** first.
 - **☰ next to Start Game** — quick actions: update the patch, restore the original game files
