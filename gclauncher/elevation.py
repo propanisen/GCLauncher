@@ -226,7 +226,13 @@ def run_session(job_file: Path) -> int:
     env.update(job["env"])
     patch.apply(game_dir, info, job["server"])
     try:
-        return subprocess.run([str(exe)], cwd=game_dir, env=env, check=False).returncode
+        code = subprocess.run([str(exe)], cwd=game_dir, env=env, check=False).returncode
+        # The started process can hand over to a second game process; keep the patch until
+        # the game is really gone.
+        from .runner import wait_for_game_exit
+
+        wait_for_game_exit(exe.name)
+        return code
     finally:
         patch.restore(game_dir)
 

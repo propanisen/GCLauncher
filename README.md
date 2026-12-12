@@ -24,8 +24,9 @@ launcher reads your client's version and warns if it does not match the server's
 > on Linux relies on third-party tooling and can break with any game update.
 
 > [!NOTE]
-> The Windows version is new (0.8.0) and has so far only been checked under Wine, not on a real
-> Windows PC. Please open an issue if something does not work there.
+> The Windows version is new (since 0.8.0). On a real Windows PC, installing it and playing on a
+> server reached by IP address have been tested; the server on this PC (local server) has not yet
+> been tested on Windows. Please open an issue if something does not work there.
 
 ## What it does
 

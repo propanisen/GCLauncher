@@ -2943,6 +2943,9 @@ class MainWindow(QMainWindow):
                 patch.apply(gd, self.patch_info, srv.address)
                 note = self._start_browser_redirect(srv)
                 self.proc = runner.launch(self.cfg, srv, exe, proton)
+            if os.name == "nt":
+                # The started process may hand over to a second game process and exit.
+                self.proc = runner.FollowGame(self.proc, exe.name)
         except Exception as e:  # noqa: BLE001
             if not elevated:
                 patch.restore(gd)

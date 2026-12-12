@@ -8,6 +8,7 @@ import os
 import shutil
 import subprocess
 import tarfile
+import time
 import urllib.request
 from pathlib import Path
 
@@ -193,6 +194,94 @@ def launch(cfg: Config, server: Server, exe: Path, proton: str):
         stderr=subprocess.STDOUT,
         start_new_session=True,
     )
+
+
+def running_process_names() -> set[str]:
+    """Windows: lower-case file names of all running processes, admin ones included."""
+    if not WINDOWS:
+        return set()
+    import ctypes
+    from ctypes import wintypes
+
+    class PROCESSENTRY32W(ctypes.Structure):
+        _fields_ = [("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD),
+                    ("th32ProcessID", wintypes.DWORD), ("th32DefaultHeapID", ctypes.c_size_t),
+                    ("th32ModuleID", wintypes.DWORD), ("cntThreads", wintypes.DWORD),
+                    ("th32ParentProcessID", wintypes.DWORD), ("pcPriClassBase", ctypes.c_long),
+                    ("dwFlags", wintypes.DWORD), ("szExeFile", ctypes.c_wchar * 260)]
+
+    k32 = ctypes.windll.kernel32
+    k32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    k32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+    k32.Process32FirstW.argtypes = [wintypes.HANDLE, ctypes.POINTER(PROCESSENTRY32W)]
+    k32.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(PROCESSENTRY32W)]
+    k32.CloseHandle.argtypes = [wintypes.HANDLE]
+    snap = k32.CreateToolhelp32Snapshot(0x2, 0)  # TH32CS_SNAPPROCESS
+    if not snap or snap == ctypes.c_void_p(-1).value:
+        return set()
+    names = set()
+    try:
+        entry = PROCESSENTRY32W()
+        entry.dwSize = ctypes.sizeof(PROCESSENTRY32W)
+        ok = k32.Process32FirstW(snap, ctypes.byref(entry))
+        while ok:
+            names.add(entry.szExeFile.lower())
+            ok = k32.Process32NextW(snap, ctypes.byref(entry))
+    finally:
+        k32.CloseHandle(snap)
+    return names
+
+
+def game_process_running(exe_name: str) -> bool:
+    """Windows: whether a process with this file name runs, including one with admin rights.
+
+    The process the launcher starts is not always the one that plays: on Windows it can hand
+    over to a second game process and exit, so the game is looked up by name as well.
+    """
+    try:
+        return exe_name.lower() in running_process_names()
+    except OSError:
+        return False
+
+
+def wait_for_game_exit(exe_name: str, interval: float = 2.0) -> None:
+    """Block until no process with the game's file name is left (Windows)."""
+    while game_process_running(exe_name):
+        time.sleep(interval)
+
+
+class FollowGame:
+    """A started process that only counts as ended once no game process is left either."""
+
+    def __init__(self, proc, exe_name: str, check_every: float = 2.0):
+        self.proc = proc
+        self.exe_name = exe_name
+        self.check_every = check_every
+        self.returncode: int | None = None
+        self._checked = 0.0
+
+    def poll(self) -> int | None:
+        if self.returncode is not None:
+            return self.returncode
+        code = self.proc.poll()
+        if code is None:
+            return None
+        now = time.monotonic()
+        if self._checked and now - self._checked < self.check_every:
+            return None
+        self._checked = now
+        if game_process_running(self.exe_name):
+            return None
+        self.returncode = code
+        return code
+
+    def wait(self, timeout: float | None = None) -> int:
+        end = None if timeout is None else time.monotonic() + timeout
+        while (code := self.poll()) is None:
+            if end is not None and time.monotonic() >= end:
+                raise subprocess.TimeoutExpired(self.exe_name, timeout)
+            time.sleep(0.5)
+        return code
 
 
 def _launch_windows(server: Server, exe: Path):
