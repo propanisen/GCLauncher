@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
 from . import APP_NAME, android_mirror, exe_icon, java_runtime, local_server, mongodb, paths, patch, server
 from .config import Config, Server
 from .i18n import N_, tr
-from .ui import (address_value, link_address_fields, ANDROID_MIRROR_GUIDE, INK, android_mirror_text, ask, ProgressRow, accent_colors, game_state_text, run_bg,
+from .ui import (address_value, check_game_folder, link_address_fields, ANDROID_MIRROR_GUIDE, INK, android_mirror_text, ask, ProgressRow, accent_colors, game_state_text, run_bg,
                  svg_icon)
 
 LOCAL_NAME = N_("This PC")
@@ -437,6 +437,13 @@ class SetupWizard(QDialog):
             return
         if self._blocker():
             return
+        if i == GAME:
+            # A protected folder (Windows, e.g. Program Files): warn, offer to copy the game.
+            checked = check_game_folder(self, self._game_dir())
+            if checked is None:
+                return
+            if checked != self._game_dir():
+                self.game_dir.setText(str(checked))
         flow = self._flow()
         self._history.append(i)
         self._go(flow[flow.index(i) + 1])

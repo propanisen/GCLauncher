@@ -1,5 +1,10 @@
 import sys
 
-from .ui import main
+from .elevation import helper_main
 
-sys.exit(main())
+code = helper_main(sys.argv)  # the elevated helper on Windows runs without the window
+if code is None:
+    from .ui import main
+
+    code = main()
+sys.exit(code)

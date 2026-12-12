@@ -2,11 +2,11 @@
 
 # GCLauncher
 
-**A Linux launcher for Grasscutter-based Genshin Impact private servers.**
+**A launcher for Grasscutter-based Genshin Impact private servers, for Linux and Windows.**
 
-Pick a server, press play. GCLauncher runs the Windows game through Proton, swaps in the
-client patch for the duration of a session, and restores the original files afterwards —
-your game folder is never left modified.
+Pick a server, press play. GCLauncher starts the game (through Proton on Linux, directly on
+Windows), swaps in the client patch for the duration of a session, and restores the original
+files afterwards — your game folder is never left modified.
 
 **Works with Genshin Impact 7.2.0** (the version the patch and the AstaPS server target). The
 launcher reads your client's version and warns if it does not match the server's.
@@ -23,6 +23,10 @@ launcher reads your client's version and warns if it does not match the server's
 > Terms of Service — never use your official account credentials with one. Running the game
 > on Linux relies on third-party tooling and can break with any game update.
 
+> [!NOTE]
+> The Windows version is new (0.8.0) and has so far only been checked under Wine, not on a real
+> Windows PC. Please open an issue if something does not work there.
+
 ## What it does
 
 - **Setup assistant** — on the first start it finds the game, sets up the server (yours or one
@@ -32,9 +36,10 @@ launcher reads your client's version and warns if it does not match the server's
   headline shows the game version, the newest server release and, once it is named, how far the story works.
 - **Several servers on this PC** — each with its own accounts and world, all sharing one download
   of the server, resource pack, MongoDB and Java (see [Local server](#local-server)).
-- **One-click play** — launches the game through [umu](https://github.com/Open-Wine-Components/umu-launcher)
-  with [dwproton](https://dawn.wine/dawn-winery/dwproton), applying the Linux fixes current
-  game versions need.
+- **One-click play** — on Linux it launches the game through
+  [umu](https://github.com/Open-Wine-Components/umu-launcher) with
+  [dwproton](https://dawn.wine/dawn-winery/dwproton), applying the Linux fixes current game
+  versions need; on Windows it starts the game directly.
 - **Safe patching** — copies the patch DLL into the game only while it runs, then restores
   the original `Astrolabe.dll`. An interrupted session is repaired automatically on the next start.
 - **Verifiable patch** — downloads a checksum-verified release DLL, or uses your own locally
@@ -54,12 +59,16 @@ launcher reads your client's version and warns if it does not match the server's
   Chinese, Japanese, Korean, Spanish, French, Russian, Thai, Vietnamese, German, Indonesian,
   Portuguese, Turkish and Italian. The first start asks which one to use, with your system
   language preselected; change it later under *Settings → General*.
-- **Self-updating** — the AppImage checks GitHub releases and can replace itself.
+- **Self-updating** — the AppImage and the Windows exe check GitHub releases and can replace
+  themselves.
 
 ## Requirements
 
-- A Linux desktop with Vulkan drivers (tested on Bazzite / NVIDIA).
-- [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher) (`umu-run`), preinstalled on Bazzite.
+- **Linux:** a desktop with Vulkan drivers (tested on Bazzite / NVIDIA) and
+  [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher) (`umu-run`), preinstalled
+  on Bazzite. dwproton is downloaded automatically on first launch if it isn't already installed.
+- **Windows:** Windows 10 or 11 (64-bit). Nothing else to install; no Proton, no admin rights
+  (see [Windows](#windows)).
 - The **Genshin Impact 7.2.0** game files (the launcher does not download the game). The client
   version must match the server's.
 - A running Grasscutter-based server for 7.2.0, e.g.
@@ -67,11 +76,9 @@ launcher reads your client's version and warns if it does not match the server's
   for playing the story) or [AstaPS](https://github.com/MeChen618/AstaPS).
 - The client patch `ext.dll` — see **[docs/build-patch.md](docs/build-patch.md)**.
 
-dwproton is downloaded automatically on first launch if it isn't already installed.
-
 ## Install
 
-### AppImage
+### Linux: AppImage
 
 Download the latest `GCLauncher-x86_64.AppImage` from the
 [releases page](https://github.com/propanisen/GCLauncher/releases), then:
@@ -83,6 +90,24 @@ chmod +x GCLauncher-*.AppImage
 
 On first run it adds a menu entry and icon. It checks for updates on startup and can update itself:
 the update button downloads the new version, then turns into a restart button.
+
+### Windows
+
+Two downloads on the [releases page](https://github.com/propanisen/GCLauncher/releases), the
+same version as the AppImage:
+
+- **`GCLauncher-Setup-x64.exe`** (recommended) installs the launcher for your Windows user into
+  `%LOCALAPPDATA%\Programs\GCLauncher`, without admin rights, with a Start menu entry, an
+  optional desktop icon and an uninstaller under *Settings → Apps*. Uninstalling keeps your
+  settings and servers (`%APPDATA%\GCLauncher`, `%LOCALAPPDATA%\GCLauncher`); delete those
+  folders as well to remove everything.
+- **`GCLauncher-windows-x64-portable.exe`** needs no installation: put it in a folder (for example
+  on a USB stick) and start it. It keeps everything, settings, servers, MongoDB and Java
+  included, in a `GCLauncher-Data` folder next to itself and writes nothing to `%APPDATA%`.
+
+Neither file is signed, so Windows SmartScreen may warn the first time (*More info → Run
+anyway*). Both check for updates on startup and update themselves: the installed version
+downloads and runs the new installer, the portable one replaces its exe.
 
 ### From source
 
@@ -103,9 +128,11 @@ assistant starts again next time. The steps are listed on
 its left; **Next** stays off until a step is complete, and the line next to it says what is
 still missing.
 
-1. **Game folder** — it searches your home folder, mounted drives and Wine prefixes for
-   `GenshinImpact.exe` (network shares are skipped) and lists what it found with the game
-   version; versions other than 7.2.0 are marked. Pick one or choose the folder yourself.
+1. **Game folder** — it searches your home folder, mounted drives and Wine prefixes (on
+   Windows: all drives) for `GenshinImpact.exe` (network shares are skipped) and lists what it
+   found with the game version; versions other than 7.2.0 are marked. Pick one or choose the
+   folder yourself. On Windows, a folder the launcher may not write to (such as
+   `C:\Program Files`) gets a warning first (see [Windows](#windows)).
 2. **Server** — either *I have a server*: enter its address (IP, host name or `https://` URL) and port (Grasscutter's default is
    `8088`) and test the connection; or *Set up a server on this PC*: **Download everything**
    fetches the server, the resource pack, MongoDB and, if needed, Java, each with a progress bar
@@ -141,7 +168,7 @@ changed one by one under ⚙.
   read it on GitHub. It shows the last list it got when GitHub cannot be reached.
 - **Right** — links to the projects on GitHub (server, launcher, Android app, resource pack,
   client patch, issues) and to your server's account page.
-- **Status** — the game folder, the patch, the Proton build, the active profile and, when a
+- **Status** — the game folder, the patch, the Proton build (Linux), the active profile and, when a
   server on this PC is selected (or one still runs), the *This PC* line. For a server elsewhere (address or URL) the *Server* line shows whether it is online,
   how many players are on it and the ping. **Start Game** starts the game; for a server on this PC that is not running it says
   **Start server** first.
@@ -158,7 +185,7 @@ changed one by one under ⚙.
   or pick your own picture under *Settings → General*.
 
 Every setting is behind the ⚙ button: *General* (background, accent colour), *Game*,
-*Profiles*, *Servers*, *Local server*, *Compatibility* (Proton), *Patch* and *About*.
+*Profiles*, *Servers*, *Local server*, *Compatibility* (Proton, Linux only), *Patch* and *About*.
 
 ### Profiles
 
@@ -250,9 +277,36 @@ the database it replaces is kept next to it (`mongodb-data.before-restore-<time>
 back up on the old PC, set up the local server on the new one (Linux or Windows) and restore.
 A MongoDB that you run yourself is backed up with its own tools (`mongodump`).
 
+## Windows
+
+The Windows version works like the Linux one, with these differences:
+
+- **No Proton.** The game is started directly; the *Compatibility* page, the Proton line and the
+  Wine prefix are not shown.
+- **Folders.** Settings are in `%APPDATA%\GCLauncher`, everything else (server, MongoDB, Java,
+  patch, backgrounds) in `%LOCALAPPDATA%\GCLauncher`, logs in `%LOCALAPPDATA%\GCLauncher\logs`. The portable exe
+  uses its `GCLauncher-Data` folder instead.
+  Where this README names a Linux folder such as `~/.local/share/gclauncher`, Windows uses
+  `%LOCALAPPDATA%\GCLauncher`.
+- **Admin rights.** The launcher never runs as administrator. Downloads go to your own folders,
+  and the account-page redirect only changes settings of your own user. The one exception is the
+  patch: the game loads it only from its own `GenshinImpact_Data\Plugins` folder, so it has to
+  be put there for every game start. When the game is in a folder the launcher may not write to
+  (for example `C:\Program Files`), it says so whenever such a game folder is chosen (setup
+  assistant or *Settings → Game*) and offers two ways:
+  - **Copy game…** (recommended) copies the game to a folder you pick, such as `D:\Games`,
+    with a progress bar and a check for free space first, and uses the copy from then on. No
+    admin rights are needed after that.
+  - **Keep this folder**: Windows asks for admin rights at every game start. Only a small helper
+    gets them; it puts the patch in, starts the game and puts the original back when the game ends.
+- **Account pages.** There is no Wine prefix, so the proxy is set in your own Internet settings
+  while the game runs, and your previous setting is put back afterwards (also after a crash, at
+  the next launcher start). On the first start Windows asks whether to trust the launcher's
+  certificate; it is valid for HoYoverse's domains only and stays installed for later starts.
+
 ## How it works
 
-The game is a Windows build, so it runs under Proton. Current versions try to load a
+On Linux the game, a Windows build, runs under Proton. Current versions try to load a
 kernel-level anti-cheat driver on Linux and exit; dwproton plus the right environment let the
 game fetch its security config normally instead. The patch
 ([hk4e-patch-universal](https://github.com/propanisen/hk4e-patch-universal)) loads in place of
@@ -269,12 +323,13 @@ inside the launcher, and the proxy answers HoYoverse's account pages with your s
 account page (register, change password, delete account). Nothing goes to HoYoverse; other
 addresses pass through unchanged.
 
-- It needs no admin rights and touches nothing outside the game's Wine prefix: the proxy setting
+- On Linux it needs no admin rights and touches nothing outside the game's Wine prefix: the proxy setting
   and a local certificate are written into the prefix's registry when you press **Start Game** and
-  removed when the game closes (or on the next launcher start after a crash).
+  removed when the game closes (or on the next launcher start after a crash). On Windows see
+  [Windows](#windows).
 - The certificate is made on your machine
   (`~/.local/share/gclauncher/browser-ca`) and is only valid for HoYoverse's domains.
-- On the very first launch the launcher creates the Wine prefix before the game starts
+- On Linux, on the very first launch, the launcher creates the Wine prefix before the game starts
   (*Preparing Wine (first start only)…*, about 15 seconds), so the redirect works right away.
 - The game's browser keeps pages in a cache and would show HoYoverse's saved page without asking
   the network. GCLauncher empties that cache (only the cache; logins and settings stay) when the

@@ -1,8 +1,8 @@
 """Self-update and desktop integration.
 
-The launcher checks its own GitHub releases and, when it runs as an AppImage,
-can replace itself with a newer, checksum-verified build. Outside an AppImage it
-only reports that a new version exists.
+The launcher checks its own GitHub releases and, when it runs as the AppImage
+(Linux) or the exe (Windows), can replace itself with a newer, checksum-verified
+build. Run from source it only reports that a new version exists.
 """
 
 from __future__ import annotations
@@ -36,12 +36,41 @@ def running_appimage() -> Path | None:
     return Path(p) if p and Path(p).exists() else None
 
 
+def running_exe() -> Path | None:
+    """The launcher's own exe on Windows (the PyInstaller build)."""
+    import sys
+
+    if os.name == "nt" and getattr(sys, "frozen", False):
+        return Path(sys.executable)
+    return None
+
+
+def installed_exe() -> bool:
+    """True when the exe was installed by GCLauncher-Setup (its uninstaller sits next to it)."""
+    exe = running_exe()
+    return bool(exe and (exe.parent / "unins000.exe").is_file())
+
+
+def running_build() -> Path | None:
+    """The file a self-update replaces: the AppImage or the exe; None when run from source."""
+    return running_appimage() or running_exe()
+
+
+def cleanup_old_exe() -> None:
+    """Delete the exe an update on Windows renamed (it could not be deleted while it ran)."""
+    exe = running_exe()
+    if exe:
+        exe.with_name(exe.name + ".old").unlink(missing_ok=True)
+
+
 @dataclass
 class Update:
     version: str
     url: str          # release page
     appimage_url: str  # download URL of the .AppImage asset
     sha256_url: str    # SHA256SUMS asset (may be empty)
+    exe_url: str = ""    # download URL of the portable Windows exe
+    setup_url: str = ""  # download URL of the Windows installer
 
     @property
     def newer(self) -> bool:
@@ -115,38 +144,69 @@ def check() -> Update | None:
         return None
     assets = {a["name"]: a["browser_download_url"] for a in rel.get("assets", [])}
     appimage = next((u for n, u in assets.items() if n.lower().endswith(".appimage")), "")
+    exe = next((u for n, u in assets.items() if n.lower().endswith("-portable.exe")), "")
+    setup = next((u for n, u in assets.items() if "setup" in n.lower() and n.lower().endswith(".exe")), "")
     up = Update(
         version=rel.get("tag_name", "").lstrip("v"),
         url=rel.get("html_url", f"https://github.com/{LAUNCHER_REPO}/releases"),
         appimage_url=appimage,
         sha256_url=assets.get("SHA256SUMS", ""),
+        exe_url=exe,
+        setup_url=setup,
     )
     return up if up.version and up.newer else None
 
 
-def apply_appimage_update(up: Update) -> Path:
-    """Download the new AppImage, verify it, and replace the running one. Returns its path."""
-    import hashlib
+def _verified(up: Update, url: str) -> bytes:
+    """Download an asset and check it against the release's SHA256SUMS."""
+    name = url.rsplit("/", 1)[-1]
+    data = _get(url, timeout=300)
+    if not up.sha256_url:
+        raise RuntimeError("release has no SHA256SUMS")
+    sums = _get(up.sha256_url).decode()
+    want = next((ln.split()[0] for ln in sums.splitlines() if ln.strip().endswith(name)), None)
+    if not want or hashlib.sha256(data).hexdigest() != want:
+        raise RuntimeError(f"checksum mismatch for the downloaded {name}")
+    return data
 
-    target = running_appimage()
+
+def apply_update(up: Update) -> Path:
+    """Download the new build, verify it, and put it in place. Returns what to start afterwards.
+
+    The installed Windows version gets the new installer, which runs once the launcher has
+    closed (see start_detached); the AppImage and the portable exe replace themselves.
+    """
+    exe = running_exe()
+    if exe and installed_exe():
+        if not up.setup_url:
+            raise RuntimeError("release has no installer")
+        setup = paths.CACHE_DIR / up.setup_url.rsplit("/", 1)[-1]
+        setup.parent.mkdir(parents=True, exist_ok=True)
+        setup.write_bytes(_verified(up, up.setup_url))
+        return setup
+    target = exe or running_appimage()
     if not target:
-        raise RuntimeError("not running as an AppImage")
-    if not up.appimage_url:
-        raise RuntimeError("release has no .AppImage asset")
+        raise RuntimeError("not running as an AppImage or exe")
+    url = up.exe_url if exe else up.appimage_url
+    if not url:
+        raise RuntimeError("release has no " + ("portable exe" if exe else "AppImage"))
+    data = _verified(up, url)
 
-    data = _get(up.appimage_url, timeout=300)
-    if up.sha256_url:
-        sums = _get(up.sha256_url).decode()
-        want = next((ln.split()[0] for ln in sums.splitlines()
-                     if ln.strip().lower().endswith(".appimage")), None)
-        if want and hashlib.sha256(data).hexdigest() != want:
-            raise RuntimeError("checksum mismatch for the downloaded AppImage")
-
-    tmp = target.with_suffix(".new")
+    tmp = target.with_name(target.name + ".new")
     tmp.write_bytes(data)
-    tmp.chmod(tmp.stat().st_mode | stat.S_IEXEC | stat.S_IXGRP | stat.S_IXOTH)
-    tmp.replace(target)  # atomic on the same filesystem
+    if exe:
+        # Windows keeps a running exe locked, but lets it be renamed.
+        old = target.with_name(target.name + ".old")
+        old.unlink(missing_ok=True)
+        target.replace(old)
+        tmp.replace(target)
+    else:
+        tmp.chmod(tmp.stat().st_mode | stat.S_IEXEC | stat.S_IXGRP | stat.S_IXOTH)
+        tmp.replace(target)  # atomic on the same filesystem
     return target
+
+
+apply_appimage_update = apply_update  # older name
 
 
 # Set by the AppImage runtime and python-appimage's AppRun for the running copy only.
@@ -158,23 +218,35 @@ def relaunch() -> None:
     import subprocess
     import sys
 
-    app = running_appimage()
+    app = running_build()
     if app:
         start_detached(app)
         return
     cmd = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, "-m", "gclauncher"]
-    subprocess.Popen(cmd, start_new_session=True, close_fds=True, stdin=subprocess.DEVNULL,
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    extra = ({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt"
+             else {"start_new_session": True})
+    subprocess.Popen(cmd, close_fds=True, stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **extra)
 
 
-def start_detached(appimage: Path) -> None:
-    """Start the (updated) AppImage as a new, independent process."""
+def start_detached(build: Path) -> None:
+    """Start the (updated) AppImage or exe as a new, independent process.
+
+    For a downloaded installer: run it silently for this user; it waits for the launcher to
+    close, installs, and starts the new version.
+    """
     import subprocess
 
     env = {k: v for k, v in os.environ.items() if k not in _APPIMAGE_ENV}
-    subprocess.Popen([str(appimage)], env=env, start_new_session=True, close_fds=True,
-                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL)
+    if os.name == "nt" and build.name.lower().endswith(".exe") and "setup" in build.name.lower():
+        subprocess.Popen([str(build), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART",
+                          "/CURRENTUSER", "/UPDATE=1"], env=env, close_fds=True,
+                         creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
+        return
+    extra = ({"creationflags": subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP}
+             if os.name == "nt" else {"start_new_session": True})
+    subprocess.Popen([str(build)], env=env, close_fds=True, stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **extra)
 
 
 # ---------------------------------------------------------------------------

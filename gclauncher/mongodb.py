@@ -165,7 +165,11 @@ class Mongo:
         LOG.parent.mkdir(parents=True, exist_ok=True)
         self.proc = subprocess.Popen(
             [str(exe), "--dbpath", str(DATA), "--bind_ip", HOST, "--port", str(PORT),
-             "--logpath", str(LOG), "--logappend"],
+             "--logpath", str(LOG), "--logappend",
+             # No diagnostic data capture (FTDC): nobody reads it for a private database, and on
+             # Windows it needs the performance counters; where they are broken or missing
+             # (Wine, some "tuned" Windows installs) mongod crashes a second after starting.
+             "--setParameter", "diagnosticDataCollectionEnabled=false"],
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             **_own_group())
         end = time.monotonic() + wait

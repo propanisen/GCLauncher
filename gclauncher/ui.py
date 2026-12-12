@@ -25,12 +25,12 @@ from PySide6.QtWidgets import (
     QApplication, QButtonGroup, QCheckBox, QColorDialog, QComboBox, QDialog, QFileDialog, QFormLayout,
     QFrame, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem,
     QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSpinBox,
-    QStackedWidget, QToolButton, QVBoxLayout, QWidget,
+    QProgressDialog, QStackedWidget, QToolButton, QVBoxLayout, QWidget,
 )
 from shiboken6 import isValid
 
-from . import (APP_NAME, PATCH_REPO, __version__, android_mirror, backup, browser_proxy, exe_icon, java_runtime,
-               local_server, mongodb, news, paths, patch, runner, server, updater, wallpapers)
+from . import (APP_NAME, PATCH_REPO, __version__, android_mirror, backup, browser_proxy, elevation, exe_icon,
+               java_runtime, local_server, mongodb, news, paths, patch, runner, server, updater, wallpapers)
 from .config import Config, Server, split_address
 from . import i18n
 from .i18n import N_, tr
@@ -464,6 +464,74 @@ def ask(parent: QWidget | None, title: str, text: str) -> bool:
     return box.clickedButton() is yes
 
 
+def check_game_folder(parent: QWidget, game_dir: Path) -> Path | None:
+    """Warn when the launcher may not write to a chosen game folder (Windows, e.g. Program Files).
+
+    Returns the folder to use (the chosen one, or the copy the user made), or None to go back.
+    """
+    if not elevation.needs_admin(game_dir):
+        return game_dir
+    box = QMessageBox(QMessageBox.Warning, APP_NAME, tr(
+        "The launcher may not change files in this folder:\n{folder}\n\n"
+        "The patch has to be put into the game folder for every game start, so Windows will ask "
+        "for administrator rights every time you start the game.\n\n"
+        "Recommended: copy the game to a folder of your own (for example D:\\Games). Then no "
+        "administrator rights are needed.").format(folder=game_dir), parent=parent)
+    copy = box.addButton(tr("Copy game…"), QMessageBox.AcceptRole)
+    keep = box.addButton(tr("Keep this folder"), QMessageBox.DestructiveRole)
+    box.addButton(tr("Back"), QMessageBox.RejectRole)
+    box.setDefaultButton(copy)
+    box.exec()
+    if box.clickedButton() is keep:
+        return game_dir
+    if box.clickedButton() is not copy:
+        return None
+    target_parent = QFileDialog.getExistingDirectory(parent, tr("Copy the game into this folder"))
+    if not target_parent:
+        return None
+    return _copy_game(parent, game_dir, Path(target_parent))
+
+
+def _copy_game(parent: QWidget, game_dir: Path, target_parent: Path) -> Path | None:
+    """Copy with a progress dialog; returns the new game folder or None (failed or cancelled)."""
+    dlg = QProgressDialog(tr("Copying the game…"), tr("Cancel"), 0, 1000, parent)
+    dlg.setWindowTitle(APP_NAME)
+    dlg.setWindowModality(Qt.WindowModal)
+    dlg.setMinimumDuration(0)
+    dlg.setAutoClose(False)
+    dlg.setAutoReset(False)
+    state = {"fraction": 0.0, "text": "", "done": False, "result": None, "error": ""}
+
+    def tick(fraction, text):
+        state["fraction"], state["text"] = fraction, text
+
+    def work():
+        try:
+            state["result"] = elevation.copy_game(game_dir, target_parent, tick,
+                                                  cancelled=dlg.wasCanceled)
+        except Exception as e:  # noqa: BLE001
+            state["error"] = str(e)
+        finally:
+            state["done"] = True
+
+    _pool.submit(work)
+    while not state["done"]:
+        dlg.setValue(int(state["fraction"] * 1000))
+        if state["text"]:
+            dlg.setLabelText(tr("Copying the game…") + "\n" + state["text"])
+        QApplication.processEvents()
+        time.sleep(0.05)
+    dlg.close()
+    if state["result"] is None:
+        if not dlg.wasCanceled():
+            QMessageBox.critical(parent, APP_NAME, tr("Copying the game failed: {e}").format(e=state["error"]))
+        return None
+    QMessageBox.information(parent, APP_NAME, tr(
+        "The game was copied to {folder}. The launcher uses this copy from now on; you can delete "
+        "the old folder if you do not need it any more.").format(folder=state["result"]))
+    return state["result"]
+
+
 def install_qt_translation(app: QApplication, code: str) -> None:
     """Qt's own texts (context menus, file dialogs) in the launcher's language, where Qt has them."""
     name = {"pt": "pt_BR"}.get(code, code)
@@ -737,6 +805,8 @@ class SettingsDialog(QDialog):
         right.addLayout(button_row(self, self.accept, self.reject))
         h.addLayout(right, 1)
 
+        # Windows starts the game directly: no Proton, so no Compatibility page.
+        self.nav.setRowHidden(self.PAGES.index(N_("Compatibility")), not runner.needs_proton())
         self.nav.currentRowChanged.connect(self.stack.setCurrentIndex)
         self.nav.setCurrentRow(self.PAGES.index(page) if page in self.PAGES else 0)
         self._load()
@@ -872,10 +942,15 @@ class SettingsDialog(QDialog):
         open_game.clicked.connect(lambda: self.game_dir.text().strip() and open_path(self.game_dir.text().strip()))
         v.addWidget(open_game, alignment=Qt.AlignLeft)
 
-        self._section(v, tr("Wine prefix"))
+        prefix_box = QWidget()
+        pv = QVBoxLayout(prefix_box)
+        pv.setContentsMargins(0, 0, 0, 0)
+        self._section(pv, tr("Wine prefix"))
         self.prefix = QLineEdit()
-        v.addLayout(self._with_browse(self.prefix, folder=True))
-        v.addWidget(QLabel(tr("Where Proton keeps its Windows environment for the game."), objectName="muted"))
+        pv.addLayout(self._with_browse(self.prefix, folder=True))
+        pv.addWidget(QLabel(tr("Where Proton keeps its Windows environment for the game."), objectName="muted"))
+        prefix_box.setVisible(runner.needs_proton())
+        v.addWidget(prefix_box)
 
         self._section(v, tr("Account pages"))
         self.browser_redirect = QCheckBox(tr("Open “Register now” and “Forgot password” on the server"))
@@ -883,7 +958,12 @@ class SettingsDialog(QDialog):
         note = QLabel(tr("While the game runs, the in-game browser is routed through the launcher, so these "
                       "links show the server's account page instead of HoYoverse's. Needs no admin "
                       "rights; everything is set up only inside the Wine prefix and removed when the "
-                      "game closes."), objectName="muted")
+                      "game closes.") if runner.needs_proton() else
+                      tr("While the game runs, the in-game browser is routed through the launcher, so these "
+                         "links show the server's account page instead of HoYoverse's. Needs no admin "
+                         "rights. Your proxy setting is changed only while the game runs and put back "
+                         "afterwards. On the first start Windows asks you to trust the launcher's "
+                         "certificate; it is valid for HoYoverse addresses only."), objectName="muted")
         note.setWordWrap(True)
         v.addWidget(note)
         clear = QPushButton(tr("Clear in-game browser cache"))
@@ -1134,6 +1214,16 @@ class SettingsDialog(QDialog):
         self._update_patch_file_enabled()
         self._update_game_state()
         self._reload_servers()
+
+    def accept(self) -> None:
+        text = self.game_dir.text().strip()
+        if text and text != self.work.get("game_dir"):
+            checked = check_game_folder(self, Path(text).expanduser())
+            if checked is None:
+                self.nav.setCurrentRow(self.PAGES.index(N_("Game")))
+                return
+            self.game_dir.setText(str(checked))
+        super().accept()
 
     def apply(self) -> None:
         self._collect()
@@ -1882,8 +1972,10 @@ class MainWindow(QMainWindow):
         g.setVerticalSpacing(4)
 
         def row(r: int, key: str) -> QLabel:
-            g.addWidget(QLabel(key, objectName="key"), r, 0, Qt.AlignTop)
+            label = QLabel(key, objectName="key")
+            g.addWidget(label, r, 0, Qt.AlignTop)
             val = QLabel("…", objectName="val")
+            val.key_label = label
             val.setTextFormat(Qt.RichText)
             val.setWordWrap(True)
             g.addWidget(val, r, 1)
@@ -1892,6 +1984,9 @@ class MainWindow(QMainWindow):
         self.game_state = row(0, tr("Game"))
         self.patch_label = row(1, tr("Patch"))
         self.proton_label = row(2, tr("Proton"))
+        if not runner.needs_proton():
+            self.proton_label.hide()
+            self.proton_label.key_label.hide()
         self.profile_label = row(3, tr("Profile"))
         self.local_label = row(4, tr("This PC"))
         # The state and its start / stop button share the value column, so other rows keep their width.
@@ -1996,7 +2091,9 @@ class MainWindow(QMainWindow):
         m.addSeparator()
         m.addAction(tr("Open game folder"), self.open_game_folder)
         m.addAction(tr("Open game log"), lambda: open_path(paths.GAME_LOG))
-        m.addAction(tr("Open Wine prefix"), lambda: open_path(self.cfg.prefix))
+        act_prefix = m.addAction(tr("Open Wine prefix"), lambda: open_path(self.cfg.prefix))
+        act_prefix.setVisible(runner.needs_proton())
+        self.act_proton.setVisible(runner.needs_proton())
         m.addAction(tr("Open config folder"), lambda: open_path(paths.CONFIG_DIR))
         m.addSeparator()
         m.addAction(tr("Settings…"), lambda: self.open_settings())
@@ -2038,7 +2135,7 @@ class MainWindow(QMainWindow):
         up = self.update_info
         if not up:
             return
-        if not updater.running_appimage():
+        if not updater.running_build():
             open_url(up.url)
             return
         if self._restart_path:
@@ -2048,7 +2145,7 @@ class MainWindow(QMainWindow):
             return
         self.update_btn.setEnabled(False)
         self.update_btn.setText(tr("Downloading update…"))
-        run_bg(lambda: updater.apply_appimage_update(up), self._update_done, self._update_failed)
+        run_bg(lambda: updater.apply_update(up), self._update_done, self._update_failed)
 
     def _update_done(self, path):
         self._restart_path = path
@@ -2057,7 +2154,7 @@ class MainWindow(QMainWindow):
         self.update_btn.setToolTip(tr("The update is installed. Restart the launcher to use it."))
 
     def restart_launcher(self):
-        """Start the updated AppImage and close this instance."""
+        """Start the updated AppImage or exe and close this instance."""
         if self.proc and self.proc.poll() is None:
             QMessageBox.information(self, APP_NAME, tr("The game is still running. Close the game "
                                     "first, then restart the launcher."))
@@ -2360,6 +2457,8 @@ class MainWindow(QMainWindow):
         self.update_play_state()
 
     def refresh_proton_state(self):
+        if not runner.needs_proton():
+            return
         chosen = self.cfg.get("proton")
         if chosen:
             self.proton_label.setText(chosen)
@@ -2368,9 +2467,22 @@ class MainWindow(QMainWindow):
         else:
             self.proton_label.setText(tr("dwproton is downloaded on first launch"))
 
+    def _restore(self, gd: Path) -> bool:
+        """patch.restore(), with admin rights when the game folder needs them (Windows)."""
+        if elevation.needs_admin(gd):
+            if not patch.is_applied(gd):
+                return False
+            elevation.restore_as_admin(gd)
+            return not patch.is_applied(gd)
+        return patch.restore(gd)
+
     def restore_game_files(self):
         gd = self.cfg.game_dir
-        restored = bool(gd) and patch.restore(gd)
+        try:
+            restored = bool(gd) and self._restore(gd)
+        except elevation.ElevationError as e:
+            self.play_hint.setText(str(e))
+            return
         self.play_hint.setText(tr("Original game files restored.") if restored
                                else tr("Nothing to restore — the game files are original."))
 
@@ -2665,15 +2777,16 @@ class MainWindow(QMainWindow):
     def recover_crashed_session(self):
         gd = self.cfg.game_dir
         if gd and patch.is_applied(gd):
-            patch.restore(gd)
-            self.play_hint.setText(tr("Restored original files from an interrupted session."))
-        # A crash can leave the in-game browser pointed at a proxy that no longer runs.
-        prefix = self.cfg.prefix
-        if not browser_proxy.wine_running(prefix):
             try:
-                browser_proxy.uninstall(prefix)
-            except Exception as e:  # noqa: BLE001 - never block the launcher on this
-                browser_proxy.log(f"cleanup at start failed: {e}")
+                if self._restore(gd):
+                    self.play_hint.setText(tr("Restored original files from an interrupted session."))
+            except elevation.ElevationError as e:
+                self.play_hint.setText(str(e))
+        # A crash can leave the in-game browser pointed at a proxy that no longer runs.
+        try:
+            browser_proxy.cleanup(self.cfg.prefix)
+        except Exception as e:  # noqa: BLE001 - never block the launcher on this
+            browser_proxy.log(f"cleanup at start failed: {e}")
 
     # -- patch -------------------------------------------------------------------
     def load_patch(self, online: bool):
@@ -2742,10 +2855,11 @@ class MainWindow(QMainWindow):
             self.play_hint.setText(tr(OFFLINE_HINT))
         else:
             self.play.setText(tr("Start Game"))
-            ok = bool(self.patch_info) and bool(runner.umu_run())
+            missing = runner.missing()
+            ok = bool(self.patch_info) and not missing
             self.play.setEnabled(ok)
-            if not runner.umu_run():
-                self.play_hint.setText(tr("umu-run not found — install umu-launcher"))
+            if missing:
+                self.play_hint.setText(tr(missing))
             elif not self.patch_info:
                 self.play_hint.setText(tr("Waiting for the client patch…"))
             elif self.play_hint.text() in (tr("Waiting for the client patch…"), tr(OFFLINE_HINT),
@@ -2779,6 +2893,8 @@ class MainWindow(QMainWindow):
         cfg = self.cfg
 
         def prepare():
+            if not runner.needs_proton():
+                return ""
             proton = chosen or runner.ensure_dwproton(progress=self.progress.emit)
             if not runner.prefix_ready(cfg) and os.name != "nt":
                 # The account-page redirect is written into the prefix registry,
@@ -2815,12 +2931,21 @@ class MainWindow(QMainWindow):
 
     def _do_launch(self, srv, gd, exe, proton):
         note = ""
+        elevated = elevation.needs_admin(gd)
         try:
-            patch.apply(gd, self.patch_info, srv.address)
-            note = self._start_browser_redirect(srv)
-            self.proc = runner.launch(self.cfg, srv, exe, proton)
+            if elevated:
+                # Protected game folder (Windows): one helper with admin rights swaps the patch
+                # in, runs the game and puts the original back.
+                note = self._start_browser_redirect(srv)
+                self.proc = elevation.start_session(gd, exe, self.patch_info.path, self.patch_info.sha256,
+                                                    srv.address, runner.game_env(srv))
+            else:
+                patch.apply(gd, self.patch_info, srv.address)
+                note = self._start_browser_redirect(srv)
+                self.proc = runner.launch(self.cfg, srv, exe, proton)
         except Exception as e:  # noqa: BLE001
-            patch.restore(gd)
+            if not elevated:
+                patch.restore(gd)
             self._stop_browser_redirect()
             self._launch_failed(str(e))
             return
@@ -2840,7 +2965,10 @@ class MainWindow(QMainWindow):
             self.proc = None
             self.proc_timer.stop()
             self._set_busy(False)
-            restored = patch.restore(self.cfg.game_dir) if self.cfg.game_dir else False
+            try:
+                restored = self._restore(self.cfg.game_dir) if self.cfg.game_dir else False
+            except elevation.ElevationError:
+                restored = False
             self._stop_browser_redirect()
             self.play_hint.setText(tr('Game exited (code {code})').format(code=code) + (tr(" · original files restored") if restored else ""))
             self.update_play_state()
@@ -3004,6 +3132,14 @@ def setup_needed(cfg: Config) -> bool:
 
 def main() -> int:
     paths.ensure_dirs()
+    try:
+        updater.cleanup_old_exe()
+    except OSError:
+        pass
+    if os.name == "nt":
+        # Own taskbar group and icon instead of Python's.
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("propanisen.GCLauncher")
     app = QApplication([])
     app.setApplicationName(APP_NAME)
     app.setDesktopFileName("gclauncher")

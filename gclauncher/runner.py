@@ -1,4 +1,4 @@
-"""Running the Windows game executable through umu-launcher (Proton outside Steam)."""
+"""Starting the game: through umu-launcher (Proton outside Steam) on Linux, directly on Windows."""
 
 from __future__ import annotations
 
@@ -35,8 +35,32 @@ GAME_ENV = {
 }
 
 
+WINDOWS = os.name == "nt"
+
+# What the patch reads on Windows too (the Proton-only variables above are left out there).
+PATCH_ENV = ("HK4E_PATCH_BLOCK_DISPATCH", "HK4E_PATCH_LOG")
+
+
 class RunnerError(RuntimeError):
     pass
+
+
+def missing() -> str:
+    """What is missing to start the game on this system; empty when nothing is."""
+    if WINDOWS or umu_run():
+        return ""
+    return "umu-run not found — install umu-launcher"
+
+
+def needs_proton() -> bool:
+    return not WINDOWS
+
+
+def game_env(server: Server) -> dict[str, str]:
+    """The variables the game process gets on Windows, on top of the launcher's own."""
+    env = {k: GAME_ENV[k] for k in PATCH_ENV}
+    env["HK4E_PATCH_SERVER"] = server.address
+    return env
 
 
 def installed_dwproton() -> Path | None:
@@ -151,7 +175,10 @@ def prepare_prefix(cfg: Config, server: Server, proton: str, timeout: float = 60
         raise RunnerError(f"creating the Wine prefix failed (see {paths.GAME_LOG})")
 
 
-def launch(cfg: Config, server: Server, exe: Path, proton: str) -> subprocess.Popen:
+def launch(cfg: Config, server: Server, exe: Path, proton: str):
+    """Start the game; returns a process object with poll() and returncode."""
+    if WINDOWS:
+        return _launch_windows(server, exe)
     umu = umu_run()
     if not umu:
         raise RunnerError("umu-run not found. Install umu-launcher (preinstalled on Bazzite).")
@@ -166,3 +193,20 @@ def launch(cfg: Config, server: Server, exe: Path, proton: str) -> subprocess.Po
         stderr=subprocess.STDOUT,
         start_new_session=True,
     )
+
+
+def _launch_windows(server: Server, exe: Path):
+    env = dict(os.environ)
+    env.update(game_env(server))
+    try:
+        return subprocess.Popen([str(exe)], cwd=exe.parent, env=env,
+                                creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+    except OSError as e:
+        if getattr(e, "winerror", None) != 740:  # ERROR_ELEVATION_REQUIRED
+            raise
+    # The game asks for admin rights itself. The elevated process cannot get its own
+    # environment, so the server address reaches the patch through hk4e-patch-server.txt.
+    from . import elevation
+
+    os.environ.update(game_env(server))
+    return elevation.run_as_admin([str(exe)], cwd=exe.parent)

@@ -11,7 +11,8 @@ While the game runs, this module:
   private server's pages (TLS ends here); everything else passes through unchanged.
 - sets that proxy and a local certificate authority in the game's Wine prefix only. The CA is
   created once per computer, its key never leaves it, and its name constraints let it vouch for
-  the HoYoverse domains only, so it cannot impersonate any other site.
+  the HoYoverse domains only, so it cannot impersonate any other site. On Windows, where there is
+  no prefix, windows_proxy sets them for the user instead.
 
 The prefix registry is edited only while Wine is not running for it, and the entries are removed
 again after the game ended.
@@ -564,8 +565,18 @@ def clear_browser_cache(game_dir: Path | None) -> None:
             log(f"could not clear {cache}: {e}")
 
 
+def cleanup(prefix: Path) -> None:
+    """Undo what a crashed session left behind (at launcher start)."""
+    if os.name == "nt":
+        from . import windows_proxy
+
+        windows_proxy.uninstall(log)
+    elif not wine_running(prefix):
+        uninstall(prefix)
+
+
 class Session:
-    """One game run: proxy up and the prefix pointed at it; close() undoes both."""
+    """One game run: proxy up and the browser pointed at it; close() undoes both."""
 
     def __init__(self, prefix: Path, server_base_url: str, server_host: str,
                  game_dir: Path | None = None):
@@ -575,13 +586,32 @@ class Session:
         self.proxy = BrowserProxy(server_base_url)
         port = self.proxy.start()
         try:
-            install(prefix, port, server_host)
+            if os.name == "nt":
+                from . import windows_proxy
+
+                bypass = f"<local>;{server_host}"
+                windows_proxy.install(port, server_host,
+                                      _connection_settings(f"127.0.0.1:{port}", bypass),
+                                      _ca_der(), log)
+            else:
+                install(prefix, port, server_host)
         except Exception:
+            if os.name == "nt":
+                from . import windows_proxy
+
+                windows_proxy.uninstall(log)
             self.proxy.stop()
             raise
 
     def close(self, wait: float = 30) -> bool:
-        """Wait for Wine to exit, remove the prefix entries, stop the proxy."""
+        """Wait for the game to exit, remove the browser settings, stop the proxy."""
+        if os.name == "nt":
+            from . import windows_proxy
+
+            done = windows_proxy.uninstall(log)
+            clear_browser_cache(self.game_dir)
+            self.proxy.stop()
+            return done
         exited = wait_for_wine_exit(self.prefix, wait)
         done = uninstall(self.prefix)
         if exited:

@@ -1,6 +1,6 @@
-"""GCLauncher - a Linux launcher for Grasscutter-based private servers."""
+"""GCLauncher - a launcher for Grasscutter-based private servers, on Linux and Windows."""
 
-__version__ = "0.7.0"
+__version__ = "0.8.0"
 APP_NAME = "GCLauncher"
 APP_ID = "gclauncher"
 PATCH_REPO = "propanisen/hk4e-patch-universal"
