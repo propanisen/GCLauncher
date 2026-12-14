@@ -3071,7 +3071,15 @@ class MainWindow(QMainWindow):
             else:
                 patch.apply(gd, self.patch_info, srv.address)
                 note = self._start_browser_redirect(srv)
-                self.proc = runner.launch(self.cfg, srv, exe, proton, via)
+                try:
+                    self.proc = runner.launch(self.cfg, srv, exe, proton, via)
+                except runner.AdminRequired:
+                    # The helper hands the patch its settings; a plain elevated start loses them.
+                    elevated = True
+                    self.session_via = False
+                    self.proc = elevation.start_session(gd, exe, self.patch_info.path,
+                                                        self.patch_info.sha256, srv.address,
+                                                        runner.game_env(srv))
             if via:
                 note += tr(" · mods on (XXMI)")
                 self.refresh_mods_state(online=False)
@@ -3079,7 +3087,7 @@ class MainWindow(QMainWindow):
                 # The started process may hand over to a second game process and exit.
                 self.proc = runner.FollowGame(self.proc, exe.name)
         except Exception as e:  # noqa: BLE001
-            if not elevated:
+            if not elevation.needs_admin(gd):
                 patch.restore(gd)
             self._stop_browser_redirect()
             self._launch_failed(str(e))

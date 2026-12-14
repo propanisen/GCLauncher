@@ -46,6 +46,10 @@ class RunnerError(RuntimeError):
     pass
 
 
+class AdminRequired(RunnerError):
+    """Windows: the game itself asks for admin rights, so this process cannot start it."""
+
+
 def missing() -> str:
     """What is missing to start the game on this system; empty when nothing is."""
     if WINDOWS or umu_run():
@@ -298,9 +302,6 @@ def _launch_windows(server: Server, exe: Path):
     except OSError as e:
         if getattr(e, "winerror", None) != 740:  # ERROR_ELEVATION_REQUIRED
             raise
-    # The game asks for admin rights itself. The elevated process cannot get its own
-    # environment, so the server address reaches the patch through hk4e-patch-server.txt.
-    from . import elevation
-
-    os.environ.update(game_env(server))
-    return elevation.run_as_admin([str(exe)], cwd=exe.parent)
+        # Started through the UAC prompt it would lose its environment, and without
+        # HK4E_PATCH_BLOCK_DISPATCH=0 the client can hang before the login.
+        raise AdminRequired("the game needs admin rights") from e
