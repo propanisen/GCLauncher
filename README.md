@@ -2,7 +2,7 @@
 
 # GCLauncher
 
-**A launcher for Grasscutter-based private servers of a certain open-world anime game, for Linux and Windows.**
+**A launcher for Grasscutter-based private servers of the anime game with the emergency food, for Linux and Windows.**
 
 Pick a server, press play. GCLauncher starts the game (through Proton on Linux, directly on
 Windows), swaps in the client patch for the duration of a session, and restores the original
@@ -70,7 +70,7 @@ launcher reads your client's version and warns if it does not match the server's
   on Bazzite. dwproton is downloaded automatically on first launch if it isn't already installed.
 - **Windows:** Windows 10 or 11 (64-bit). Nothing else to install; no Proton, no admin rights
   (see [Windows](#windows)).
-- The files of the anime game with the emergency food, **version 7.2.0**: the folder with `GenshinImpact.exe` (the launcher does not
+- The game files in **version 7.2.0**: the folder with `GenshinImpact.exe` (the launcher does not
   download the game). The client
   version must match the server's.
 - A running Grasscutter-based server for 7.2.0, e.g.
