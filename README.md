@@ -17,11 +17,8 @@ launcher reads your client's version and warns if it does not match the server's
 
 </div>
 
-> [!IMPORTANT]
-> This is an unofficial, fan-made tool for **private servers you run yourself**. It is not
-> affiliated with or endorsed by HoYoverse / miHoYo. Private servers violate the game's
-> Terms of Service — never use your official account credentials with one. Running the game
-> on Linux relies on third-party tooling and can break with any game update.
+> [!NOTE]
+> Running the game on Linux relies on third-party tooling and can break with any game update.
 
 ## What it does
 
@@ -124,3 +121,8 @@ at run time and belong to their authors.
 ## License
 
 [GPL-3.0-or-later](LICENSE).
+
+---
+
+Unofficial fan project, not affiliated with HoYoverse. Never use the login of your official account
+on a private server.
