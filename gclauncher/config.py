@@ -3,7 +3,7 @@
 Example:
 
     [launcher]
-    game_dir = /games/Genshin Impact/7.2.0 Global
+    game_dir = /games/AnimeGame/7.2.0 Global
     active_server = Home
     proton = GE-Proton
     prefix = ~/.local/share/gclauncher/prefix
@@ -15,7 +15,7 @@ Example:
     port = 8088
 
     [profile.Main]          # a saved set of the game settings (PROFILE_KEYS)
-    game_dir = /games/Genshin Impact/7.2.0 Global
+    game_dir = /games/AnimeGame/7.2.0 Global
     ...
 """
 
@@ -44,7 +44,10 @@ DEFAULTS = {
     "active_profile": "",
     "local_server_dir": str(paths.DATA_DIR / "server"),
     "java": "java",
-    "android_mirror": "",  # folder with the Android game data the local server shares
+    "android_mirror": "",
+    "mods_enabled": "0",  # show the Mods button (asked in the setup assistant)
+    "mods_loader_dir": "",  # 3DMigoto loader (XXMI / GIMI) folder; mods go to its Mods folder
+    "mods_mature": "0",  # show GameBanana mods marked as mature  # folder with the Android game data the local server shares
     "setup_done": "0",
     "language": "auto",  # a code from i18n.LANGUAGES; auto = the system's language  # the first-run assistant was finished (or the setup predates it)
 }

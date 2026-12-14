@@ -21,7 +21,7 @@ PROTON_INSTALL_DIR = Path.home() / ".local/share/Steam/compatibilitytools.d"
 # Values understood by umu-launcher's PROTONPATH besides an absolute path.
 PROTON_CHOICES = ("GE-Proton", "UMU-Proton")
 
-# Environment needed for current game versions under Proton (see README):
+# Environment needed for current game versions under Proton (docs: README, "How it works"):
 # without the security config from the official dispatch the client tries to
 # load its kernel anti-cheat driver, which cannot work under Wine.
 GAME_ENV = {
@@ -176,8 +176,13 @@ def prepare_prefix(cfg: Config, server: Server, proton: str, timeout: float = 60
         raise RunnerError(f"creating the Wine prefix failed (see {paths.GAME_LOG})")
 
 
-def launch(cfg: Config, server: Server, exe: Path, proton: str):
-    """Start the game; returns a process object with poll() and returncode."""
+def launch(cfg: Config, server: Server, exe: Path, proton: str, via: list[str] | None = None):
+    """Start the game; returns a process object with poll() and returncode.
+
+    via: a command that starts the game instead (XXMI with mods). Linux only: on Windows XXMI
+    needs admin rights and goes through elevation.start_session.
+    """
+    cmd = via or [str(exe)]
     if WINDOWS:
         return _launch_windows(server, exe)
     umu = umu_run()
@@ -187,8 +192,8 @@ def launch(cfg: Config, server: Server, exe: Path, proton: str):
     paths.GAME_LOG.parent.mkdir(parents=True, exist_ok=True)
     log = paths.GAME_LOG.open("w", encoding="utf-8")
     return subprocess.Popen(
-        [umu, str(exe)],
-        cwd=exe.parent,
+        [umu, *cmd],
+        cwd=Path(cmd[0]).parent,
         env=build_env(cfg, server, proton),
         stdout=log,
         stderr=subprocess.STDOUT,

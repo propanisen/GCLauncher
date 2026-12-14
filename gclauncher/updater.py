@@ -93,9 +93,11 @@ class GitHubLimit(OSError):
     """The hourly GitHub limit is reached and there is no earlier answer to use."""
 
 
-def github_api(path: str, max_age: float = GITHUB_MAX_AGE):
+def github_api(path: str, max_age: float = GITHUB_MAX_AGE, timeout: float = 20,
+               offline_ok: bool = True):
     """GET https://api.github.com/<path> as JSON, cached (see above). Raises on errors, except
-    that an earlier answer is used when GitHub cannot be reached or the limit is reached."""
+    that an earlier answer is used when GitHub cannot be reached (unless offline_ok is off) or
+    the limit is reached."""
     url = f"https://api.github.com/{path.lstrip('/')}"
     cache = GITHUB_CACHE / (hashlib.sha1(url.encode()).hexdigest() + ".json")
     try:
@@ -108,7 +110,7 @@ def github_api(path: str, max_age: float = GITHUB_MAX_AGE):
     if old and old.get("etag"):
         headers["If-None-Match"] = old["etag"]
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=20) as r:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout) as r:
             data = json.loads(r.read())
             etag = r.headers.get("ETag", "")
     except urllib.error.HTTPError as e:
@@ -124,7 +126,7 @@ def github_api(path: str, max_age: float = GITHUB_MAX_AGE):
         else:
             raise
     except OSError:
-        if old:
+        if old and offline_ok:
             return old["data"]
         raise
     try:

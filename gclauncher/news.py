@@ -22,7 +22,7 @@ PER_SOURCE = 5
 STORY_URL = f"https://raw.githubusercontent.com/{SERVER_REPO}/main/docs/story.md"
 STATUS_PAGE = f"https://github.com/{SERVER_REPO}/blob/main/docs/status.md"
 STORY_CACHE = paths.CACHE_DIR / "story.json"
-_STORY_LINE = re.compile(r"Main story works up to:\s*\*\*(.+?)\*\*")
+_STORY_LINE = re.compile(r"Main story (?:works|played) up to:\s*\*\*(.+?)\*\*")
 _CHAPTER_LINE = re.compile(r"Main story chapter:\s*\*\*(.+?)\*\*")
 
 

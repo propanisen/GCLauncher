@@ -56,13 +56,17 @@ def fetch(url: str, dest: Path, tick=None, sha256: str = "") -> Path:
     """Download url to dest, optionally checking the SHA-256; reports through tick."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     h = hashlib.sha256()
-    with urllib.request.urlopen(urllib.request.Request(url, headers=updater.UA), timeout=60) as r, \
-            dest.open("wb") as f:
-        meter = Meter(tick, int(r.headers.get("Content-Length") or 0))
-        while chunk := r.read(1 << 18):
-            h.update(chunk)
-            f.write(chunk)
-            meter.add(len(chunk))
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=updater.UA), timeout=60) as r, \
+                dest.open("wb") as f:
+            meter = Meter(tick, int(r.headers.get("Content-Length") or 0))
+            while chunk := r.read(1 << 16):
+                h.update(chunk)
+                f.write(chunk)
+                meter.add(len(chunk))
+    except BaseException:  # also a cancelled download: tick() raises then
+        dest.unlink(missing_ok=True)
+        raise
     if sha256 and h.hexdigest().lower() != sha256.lower():
         dest.unlink(missing_ok=True)
         raise ArchiveError(f"checksum mismatch for {dest.name}")

@@ -50,7 +50,7 @@ jobs:
           set -eux
           dist/GCLauncher-x86_64.AppImage --appimage-extract >/dev/null
           PY=$(ls squashfs-root/opt/python*/bin/python3.* | head -1)
-          "$PY" -c "import gclauncher, gclauncher.ui, gclauncher.browser_proxy, gclauncher.local_server, gclauncher.mongodb, gclauncher.java_runtime, gclauncher.wizard, gclauncher.wallpapers, gclauncher.exe_icon, cryptography, PySide6.QtWidgets; print('import ok', gclauncher.__version__)"
+          "$PY" -c "import gclauncher, gclauncher.ui, gclauncher.browser_proxy, gclauncher.local_server, gclauncher.mongodb, gclauncher.java_runtime, gclauncher.wizard, gclauncher.mods, gclauncher.mods_ui, gclauncher.wallpapers, gclauncher.exe_icon, cryptography, PySide6.QtWidgets; print('import ok', gclauncher.__version__)"
           "$PY" -c "from gclauncher import i18n; i18n.set_language('ja'); assert i18n.tr('Cancel') != 'Cancel', 'locales missing'; print('locales ok')"
           rm -rf squashfs-root
 
@@ -81,7 +81,7 @@ jobs:
           python -m pip install . pyinstaller pillow
 
       - name: Import test
-        run: python -c "import gclauncher, gclauncher.ui, gclauncher.wizard, gclauncher.elevation, gclauncher.windows_proxy, gclauncher.browser_proxy, gclauncher.local_server, gclauncher.mongodb, gclauncher.java_runtime, gclauncher.paths as p; print('import ok', gclauncher.__version__, p.CONFIG_DIR, p.DATA_DIR)"
+        run: python -c "import gclauncher, gclauncher.ui, gclauncher.wizard, gclauncher.mods, gclauncher.mods_ui, gclauncher.elevation, gclauncher.windows_proxy, gclauncher.browser_proxy, gclauncher.local_server, gclauncher.mongodb, gclauncher.java_runtime, gclauncher.paths as p; print('import ok', gclauncher.__version__, p.CONFIG_DIR, p.DATA_DIR)"
 
       - name: Build exe
         run: |

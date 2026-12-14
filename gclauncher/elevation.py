@@ -17,6 +17,8 @@ import os
 import shutil
 import subprocess
 import sys
+import time
+import traceback
 import uuid
 from pathlib import Path
 
@@ -195,14 +197,24 @@ def run_as_admin(args: list[str], cwd: Path | None = None) -> ElevatedProcess:
 
 
 def start_session(game_dir: Path, exe: Path, patch_path: Path, patch_sha256: str,
-                  server_address: str, env: dict[str, str]) -> ElevatedProcess:
-    """One game run through the elevated helper (see run_session)."""
+                  server_address: str, env: dict[str, str],
+                  via: list[str] | None = None) -> ElevatedProcess:
+    """One game run through the elevated helper (see run_session).
+
+    via: a command that starts the game instead (XXMI with mods).
+    """
     job = paths.CACHE_DIR / f"session-{uuid.uuid4().hex[:8]}.json"
     job.parent.mkdir(parents=True, exist_ok=True)
     job.write_text(json.dumps({
         "game_dir": str(game_dir), "exe": str(exe), "patch": str(patch_path),
         "sha256": patch_sha256, "server": server_address, "env": env,
+        "via": via,
     }), encoding="utf-8")
+    try:
+        SESSION_LOG.unlink(missing_ok=True)
+    except OSError:
+        pass
+    _session_log("asking for admin rights")
     return run_as_admin([*self_command(), SESSION_ARG, str(job)], cwd=game_dir)
 
 
@@ -212,29 +224,101 @@ def restore_as_admin(game_dir: Path) -> None:
     proc.wait(120)
 
 
+SESSION_LOG = paths.STATE_DIR / "session.log"
+HELPER_STARTED = "helper started"
+# Exit codes of the helper's own; otherwise it passes on the one of the game.
+PATCH_CHANGED, HELPER_FAILED, GAME_NOT_STARTED = 7203, 7204, 7205
+START_GRACE = 20  # seconds the game may take to show up after XXMI quit
+
+
+def session_error(code: int) -> str | None:
+    """The log of the last session if the helper could not run the game, else None."""
+    try:
+        log = SESSION_LOG.read_text(encoding="utf-8")
+    except OSError:
+        log = ""
+    if code in (PATCH_CHANGED, HELPER_FAILED, GAME_NOT_STARTED) or HELPER_STARTED not in log:
+        return f"{log}exit code {code}"
+    return None
+
+
+def _session_log(line: str) -> None:
+    try:
+        SESSION_LOG.parent.mkdir(parents=True, exist_ok=True)
+        with SESSION_LOG.open("a", encoding="utf-8") as f:
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + line + "\n")
+    except OSError:
+        pass
+
+
+def _clean_child_env(env: dict[str, str]) -> dict[str, str]:
+    """Undo what the one-file exe (PyInstaller) sets up for itself.
+
+    Programs it starts would otherwise look for their DLLs and Qt plugins in its temporary
+    folder; XXMI brings its own Python and libraries with the same file names.
+    """
+    if not (WINDOWS and getattr(sys, "frozen", False)):
+        return env
+    import ctypes
+
+    ctypes.windll.kernel32.SetDllDirectoryW(None)
+    own = os.path.normcase(getattr(sys, "_MEIPASS", ""))
+    env = {k: v for k, v in env.items()
+           if not k.upper().startswith(("_PYI_", "_MEI", "QT_PLUGIN", "QML"))}
+    for k in [k for k in env if k.upper() == "PATH"]:
+        env[k] = os.pathsep.join(p for p in env[k].split(os.pathsep)
+                                 if not (own and os.path.normcase(p).startswith(own)))
+    return env
+
+
 def run_session(job_file: Path) -> int:
-    """The elevated helper: swap the patch in, run the game, put the original back."""
+    """The elevated helper (see _run_session); what it does and what goes wrong is logged."""
+    _session_log(HELPER_STARTED)
+    try:
+        return _run_session(job_file)
+    except Exception:  # noqa: BLE001 - it has no window; the launcher shows the log
+        _session_log("failed:\n" + traceback.format_exc())
+        return HELPER_FAILED
+
+
+def _run_session(job_file: Path) -> int:
+    """Swap the patch in, run the game, put the original back."""
     from . import patch
+    from .runner import game_process_running, wait_for_game_exit
 
     job = json.loads(job_file.read_text(encoding="utf-8"))
     job_file.unlink(missing_ok=True)
     game_dir, exe = Path(job["game_dir"]), Path(job["exe"])
     info = patch.PatchInfo(Path(job["patch"]), job["sha256"])
     if patch.sha256(info.path) != info.sha256:
-        return 3  # the patch file changed since the launcher checked it
+        _session_log("the patch file changed since the launcher checked it")
+        return PATCH_CHANGED
     env = dict(os.environ)
     env.update(job["env"])
+    env = _clean_child_env(env)
     patch.apply(game_dir, info, job["server"])
+    _session_log(f"patch in place in {game_dir}, server {job['server']}")
     try:
-        code = subprocess.run([str(exe)], cwd=game_dir, env=env, check=False).returncode
-        # The started process can hand over to a second game process; keep the patch until
-        # the game is really gone.
-        from .runner import wait_for_game_exit
-
+        cmd = job.get("via") or [str(exe)]
+        _session_log(f"starting {cmd}")
+        code = subprocess.run(cmd, cwd=Path(cmd[0]).parent, env=env, check=False).returncode
+        _session_log(f"it ended with code {code}")
+        # XXMI quits once the game runs, and the game can hand over to a second process; keep
+        # the patch until the game is really gone.
+        if job.get("via"):
+            deadline = time.monotonic() + START_GRACE
+            while not game_process_running(exe.name):
+                if time.monotonic() > deadline:
+                    _session_log(f"{exe.name} is not running, so it was not started")
+                    return GAME_NOT_STARTED
+                time.sleep(0.5)
+            _session_log(f"{exe.name} is running")
         wait_for_game_exit(exe.name)
+        _session_log("the game ended")
         return code
     finally:
         patch.restore(game_dir)
+        _session_log("original file restored")
 
 
 def helper_main(argv: list[str]) -> int | None:

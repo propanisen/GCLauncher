@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
 from shiboken6 import isValid
 
 from . import (APP_NAME, PATCH_REPO, __version__, android_mirror, backup, browser_proxy, elevation, exe_icon,
-               java_runtime, local_server, mongodb, news, paths, patch, runner, server, updater, wallpapers)
+               java_runtime, local_server, mods, mongodb, news, paths, patch, runner, server, updater, wallpapers)
 from .config import Config, Server, split_address
 from . import i18n
 from .i18n import N_, tr
@@ -236,6 +236,12 @@ QDialog#light QLineEdit, QDialog#light QSpinBox, QDialog#light QPlainTextEdit {{
     background: {ACCENT}; border-color: {ACCENT};
 }}
 #panel QSpinBox {{ max-width: 120px; }}
+#panel QListWidget#modlist {{
+    background: {FIELD}; border: 1px solid {FIELD_LINE}; border-radius: 10px; color: {INK}; padding: 6px;
+}}
+#panel QListWidget#modlist::item {{ border-radius: 8px; padding: 4px; }}
+#panel QListWidget#modlist::item:selected {{ background: {SOFT}; color: #ffffff; }}
+#panel QListWidget#modlist::item:hover {{ background: rgba(255,255,255,14); }}
 #panel QToolButton#close {{ border: none; border-radius: 16px; background: transparent; }}
 #panel QToolButton#close:hover {{ background: rgba(255,255,255,25); }}
 #dlrow {{ background: rgba(255,255,255,12); border: 1px solid rgba(255,255,255,20); border-radius: 12px; }}
@@ -271,6 +277,7 @@ _SVG = {
     "layers": '<path d="M3 7.5l9-4 9 4-9 4-9-4z"/><path d="M3 12l9 4 9-4M3 16.5l9 4 9-4"/>',
     "patch": '<path d="M14 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8z"/><path d="M14 2.5V8h5.5M9 15l2 2 4-4"/>',
     "alert": '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/>',
+    "puzzle": '<path d="M9 4.5a2 2 0 0 1 4 0V6h4v4h1.5a2 2 0 0 1 0 4H17v5H5v-5h1.5a2 2 0 0 0 0-4H5V6h4z"/>',
     "image": '<rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M21 16l-5.5-5.5L6 20"/>',
 }
 # Filled shapes (drawn with fill instead of stroke).
@@ -802,7 +809,9 @@ class SettingsDialog(QDialog):
                       self._page_local, self._page_compat, self._page_patch, self._page_about):
             self.stack.addWidget(self._scrolled(build()))
         right.addWidget(self.stack, 1)
-        right.addLayout(button_row(self, self.accept, self.reject))
+        buttons = button_row(self, self.accept, self.reject)
+        right.addLayout(buttons)
+        self._leave = [self.nav, close, buttons.itemAt(1).widget(), buttons.itemAt(2).widget()]
         h.addLayout(right, 1)
 
         # Windows starts the game directly: no Proton, so no Compatibility page.
@@ -879,7 +888,7 @@ class SettingsDialog(QDialog):
             self.language.addItem(name, code)
         v.addWidget(self.language)
         self._section(v, tr("Background"))
-        self.bg_online = QCheckBox(tr("A new picture on every start (Genshin Impact pictures from Konachan)"))
+        self.bg_online = QCheckBox(tr("A new picture on every start (from Konachan)"))
         v.addWidget(self.bg_online)
         self.bg_nsfw = QCheckBox(tr("Allow NSFW pictures"))
         v.addWidget(self.bg_nsfw)
@@ -970,6 +979,26 @@ class SettingsDialog(QDialog):
         clear.setToolTip(tr("Use this if a page in the game still looks old. Logins and settings stay."))
         clear.clicked.connect(self._clear_browser_cache)
         v.addWidget(clear, alignment=Qt.AlignLeft)
+
+        self._section(v, tr("Mods"))
+        self.mods_enabled = QCheckBox(tr("Use mods (shows the Mods button on the left)"))
+        v.addWidget(self.mods_enabled)
+        self.mods_loader = QLineEdit()
+        self.mods_loader.setPlaceholderText(tr("Where XXMI or GIMI is installed; the Mods folder is found or made"))
+        v.addLayout(self._with_browse(self.mods_loader, folder=True))
+        note = QLabel(tr("Mods need a 3DMigoto mod loader such as XXMI or GIMI. Download XXMI here or "
+                         "choose where yours is installed. Turning mods off only hides the button; "
+                         "installed mods stay in their folder."), objectName="muted")
+        note.setWordWrap(True)
+        v.addWidget(note)
+        from .mods_ui import XxmiRow  # imports this module, so not at the top
+        self.xxmi_row = XxmiRow(self.work, lambda: self.mods_loader.text().strip())
+        self.xxmi_row.folder_ready.connect(self.mods_loader.setText)
+        self.xxmi_row.busy_changed.connect(self._xxmi_busy)
+        self.mods_loader.textChanged.connect(lambda _t: self.xxmi_row.refresh())
+        v.addWidget(self.xxmi_row)
+        self.mods_enabled.toggled.connect(self.mods_loader.setEnabled)
+        self.mods_enabled.toggled.connect(self.xxmi_row.setEnabled)
         v.addStretch()
         return w
 
@@ -1207,6 +1236,10 @@ class SettingsDialog(QDialog):
         self.game_dir.setText(c.get("game_dir"))
         self.prefix.setText(str(c.prefix))
         self.browser_redirect.setChecked(c.get("browser_redirect") != "0")
+        self.mods_enabled.setChecked(c.get("mods_enabled") == "1")
+        self.mods_loader.setText(c.get("mods_loader_dir"))
+        self.mods_loader.setEnabled(self.mods_enabled.isChecked())
+        self.xxmi_row.setEnabled(self.mods_enabled.isChecked())
         self.proton.setCurrentText(c.get("proton") or tr(AUTO_PROTON))
         idx = self.patch_source.findData(c.get("patch_source"))
         self.patch_source.setCurrentIndex(max(idx, 0))
@@ -1215,7 +1248,19 @@ class SettingsDialog(QDialog):
         self._update_game_state()
         self._reload_servers()
 
+    def _xxmi_busy(self, busy: bool) -> None:
+        # The dialog stays open until XXMI is in place or its download was cancelled.
+        for w in (*self._leave, self.mods_enabled):
+            w.setEnabled(not busy)
+        self.mods_loader.setEnabled(not busy and self.mods_enabled.isChecked())
+
+    def reject(self) -> None:
+        if not self.xxmi_row.busy:
+            super().reject()
+
     def accept(self) -> None:
+        if self.xxmi_row.busy:
+            return
         text = self.game_dir.text().strip()
         if text and text != self.work.get("game_dir"):
             checked = check_game_folder(self, Path(text).expanduser())
@@ -1251,6 +1296,8 @@ class SettingsDialog(QDialog):
             wallpapers.clear()  # pictures saved under the other setting go
         c.set("background_nsfw", nsfw)
         c.set("android_mirror", self.android_mirror.text().strip())
+        c.set("mods_enabled", "1" if self.mods_enabled.isChecked() else "0")
+        c.set("mods_loader_dir", self.mods_loader.text().strip())
 
     # -- behaviour -----------------------------------------------------------------
     @staticmethod
@@ -1780,6 +1827,7 @@ class MainWindow(QMainWindow):
         self.tiles: dict[str, ServerTile] = {}
         self.news_items: list[news.NewsItem] = []
         self.story = news.cached_story()
+        self.session_via: bool | None = None  # an admin helper runs the game (with XXMI?)
         self.picture: wallpapers.Picture | None = None
         self.update_info: updater.Update | None = None
         self._restart_path: Path | None = None  # updated AppImage waiting for a restart
@@ -1875,6 +1923,15 @@ class MainWindow(QMainWindow):
         self.server_count = QLabel("", objectName="railcount")
         v.addWidget(self.server_count, alignment=Qt.AlignHCenter)
         v.addSpacing(10)
+        self.mods_btn = mods_btn = QToolButton(objectName="cog")
+        mods_btn.setIcon(svg_icon("puzzle"))
+        mods_btn.setIconSize(QSize(24, 24))
+        mods_btn.setFixedSize(46, 46)
+        mods_btn.setToolTip(tr("Mods"))
+        mods_btn.setCursor(Qt.PointingHandCursor)
+        mods_btn.clicked.connect(self.open_mods)
+        v.addWidget(mods_btn, alignment=Qt.AlignHCenter)
+        mods_btn.setVisible(self.cfg.get("mods_enabled") == "1")
         cog = QToolButton(objectName="cog")
         cog.setIcon(svg_icon("gear"))
         cog.setIconSize(QSize(24, 24))
@@ -1987,8 +2044,10 @@ class MainWindow(QMainWindow):
         if not runner.needs_proton():
             self.proton_label.hide()
             self.proton_label.key_label.hide()
-        self.profile_label = row(3, tr("Profile"))
-        self.local_label = row(4, tr("This PC"))
+        self.mods_label = row(3, tr("Mods"))
+        self.mods_label.linkActivated.connect(self._mods_link)
+        self.profile_label = row(4, tr("Profile"))
+        self.local_label = row(5, tr("This PC"))
         # The state and its start / stop button share the value column, so other rows keep their width.
         g.removeWidget(self.local_label)
         # In a widget of its own: a hidden widget leaves the grid alone, an empty layout does not.
@@ -2004,15 +2063,18 @@ class MainWindow(QMainWindow):
         self.local_btn.setCursor(Qt.PointingHandCursor)
         self.local_btn.clicked.connect(self.toggle_local_server)
         local_box.addWidget(self.local_btn, 0, Qt.AlignVCenter)
-        g.addWidget(self.local_row, 4, 1)
+        g.addWidget(self.local_row, 5, 1)
         self._local_since: float | None = None  # set while the local server starts up
         self._local_stopping = False
         self.local_watch = QTimer(self, interval=1_000, timeout=self._watch_local)
         # State and player count of a server elsewhere (the one on this PC has its own row).
-        self.remote_label = row(5, tr("Server"))
+        self.remote_label = row(6, tr("Server"))
         self._row_keys = {lbl: g.itemAtPosition(r, 0).widget() for r, lbl in
-                          ((3, self.profile_label), (4, self.local_label), (5, self.remote_label))}
+                          ((4, self.profile_label), (5, self.local_label), (6, self.remote_label))}
         g.setColumnStretch(1, 1)
+        from .mods_ui import job  # imports this module, so not at the top
+        job().changed.connect(lambda: self.refresh_mods_state(online=False))
+        QTimer.singleShot(0, self.refresh_mods_state)
         return card
 
     def _build_right(self) -> QVBoxLayout:
@@ -2206,7 +2268,7 @@ class MainWindow(QMainWindow):
             # One new picture per start. It is shown right away only when none was saved yet;
             # otherwise it waits for the next start or the "next background" button.
             had = bool(pic)
-            run_bg(lambda: wallpapers.fetch_new(nsfw),
+            run_bg(lambda: wallpapers.fetch_new(nsfw, only_first=not had),
                    lambda new: (new and not had) and self._show_picture(new), owner=self)
 
     def _show_bundled(self):
@@ -2466,6 +2528,53 @@ class MainWindow(QMainWindow):
             self.proton_label.setText(tr('✔ {name} (automatic)').format(name=installed.name))
         else:
             self.proton_label.setText(tr("dwproton is downloaded on first launch"))
+
+    def refresh_mods_state(self, online: bool = True):
+        """The Mods row: a mod being installed, or the mod loader and whether it is current."""
+        on = self.cfg.get("mods_enabled") == "1"
+        self.mods_label.setVisible(on)
+        self.mods_label.key_label.setVisible(on)
+        if not on:
+            return
+        from .mods_ui import job
+        j = job()
+        if j.running:
+            percent = f" · {j.fraction:.0%}" if j.fraction is not None else ""
+            cancel = tr(' · <a href="cancel">Cancel</a>') if j.cancellable else ""
+            self.mods_label.setText(tr("⬇ installing {name}{percent}").format(
+                name=html.escape(j.name), percent=percent) + cancel)
+            return
+        loader = self.cfg.get("mods_loader_dir")
+        if not loader:
+            self.mods_label.setText(tr('no mod loader chosen · <a href="settings">Settings</a>'))
+            return
+        run_bg(lambda: mods.loader_state(loader, online), self._show_mods_state, owner=self)
+
+    def _show_mods_state(self, st):
+        if self.cfg.get("mods_enabled") != "1":
+            return
+        from .mods_ui import job
+        if job().running:
+            return
+        if not st.root:
+            self.mods_label.setText(tr('<span style="color:#ef6b6b">✘ no d3dx.ini in the mod loader '
+                                       'folder</span> · <a href="settings">Settings</a>'))
+        elif not st.managed:
+            self.mods_label.setText(tr("✔ own mod loader in {path}").format(path=html.escape(str(st.root))))
+        else:
+            text = tr("✔ GIMI {gimi} · XXMI {xxmi}").format(gimi=st.installed.get("GIMI") or "?",
+                                                         xxmi=st.installed.get("XXMI") or "?")
+            if st.updates:
+                text += tr(" · ⬆ {updates} (installed on the next start)").format(
+                    updates=", ".join(f"{k} {v}" for k, v in st.updates.items()))
+            self.mods_label.setText(text)
+
+    def _mods_link(self, href: str):
+        if href == "cancel":
+            from .mods_ui import job
+            job().cancel()
+        elif href == "settings":
+            self.open_settings("Game")
 
     def _restore(self, gd: Path) -> bool:
         """patch.restore(), with admin rights when the game folder needs them (Windows)."""
@@ -2892,7 +3001,16 @@ class MainWindow(QMainWindow):
         chosen = self.cfg.get("proton")
         cfg = self.cfg
 
+        mods_loader = cfg.get("mods_loader_dir") if cfg.get("mods_enabled") == "1" else ""
+
         def prepare():
+            if mods_loader:
+                # Keep GIMI and XXMI's libraries current; an older copy still works if this fails.
+                self.progress.emit(tr("Checking GIMI for updates…"))
+                try:
+                    mods.update_packages(mods_loader)
+                except Exception as e:  # noqa: BLE001
+                    mods.log(f"package update skipped: {e}")
             if not runner.needs_proton():
                 return ""
             proton = chosen or runner.ensure_dwproton(progress=self.progress.emit)
@@ -2932,17 +3050,31 @@ class MainWindow(QMainWindow):
     def _do_launch(self, srv, gd, exe, proton):
         note = ""
         elevated = elevation.needs_admin(gd)
+        via = None
+        self.session_via = None
         try:
+            loader = self.cfg.get("mods_loader_dir")
+            if self.cfg.get("mods_enabled") == "1" and mods.xxmi_launch_ready(loader):
+                # XXMI starts the game itself and loads GIMI into it, then quits. On Windows it
+                # always asks for admin rights. Started directly it would lose the variables the
+                # patch needs (HK4E_PATCH_BLOCK_DISPATCH), so the helper below starts it.
+                mods.configure_xxmi(loader, gd)
+                via = mods.xxmi_command(loader)
+                elevated = elevated or os.name == "nt"
             if elevated:
-                # Protected game folder (Windows): one helper with admin rights swaps the patch
-                # in, runs the game and puts the original back.
+                # Protected game folder or mods (Windows): one helper with admin rights swaps the
+                # patch in, runs the game and puts the original back.
                 note = self._start_browser_redirect(srv)
+                self.session_via = bool(via)
                 self.proc = elevation.start_session(gd, exe, self.patch_info.path, self.patch_info.sha256,
-                                                    srv.address, runner.game_env(srv))
+                                                    srv.address, runner.game_env(srv), via)
             else:
                 patch.apply(gd, self.patch_info, srv.address)
                 note = self._start_browser_redirect(srv)
-                self.proc = runner.launch(self.cfg, srv, exe, proton)
+                self.proc = runner.launch(self.cfg, srv, exe, proton, via)
+            if via:
+                note += tr(" · mods on (XXMI)")
+                self.refresh_mods_state(online=False)
             if os.name == "nt":
                 # The started process may hand over to a second game process and exit.
                 self.proc = runner.FollowGame(self.proc, exe.name)
@@ -2973,10 +3105,36 @@ class MainWindow(QMainWindow):
             except elevation.ElevationError:
                 restored = False
             self._stop_browser_redirect()
+            if os.name == "nt" and self.session_via is not None:
+                self._session_ended(code)
             self.play_hint.setText(tr('Game exited (code {code})').format(code=code) + (tr(" · original files restored") if restored else ""))
             self.update_play_state()
 
+    def _session_ended(self, code: int):
+        """Windows: the admin helper has no window, so its errors are shown here."""
+        via, self.session_via = self.session_via, None
+        details = elevation.session_error(code)
+        if details is None:
+            return
+        if via:
+            details += "\n--- XXMI ---\n" + mods.xxmi_errors(self.cfg.get("mods_loader_dir"))
+        box = QMessageBox(QMessageBox.Warning, APP_NAME, tr("The game could not be started."), parent=self)
+        box.setInformativeText(str(elevation.SESSION_LOG))
+        box.setDetailedText(details)
+        box.exec()
+
     # -- settings ------------------------------------------------------------------
+    def open_mods(self):
+        from .mods_ui import ModsDialog  # imports this module, so not at the top
+        dlg = ModsDialog(self, self.cfg)
+        self.dimmer.raise_()
+        self.dimmer.show()
+        try:
+            dlg.exec()
+        finally:
+            self.dimmer.hide()
+            dlg.deleteLater()
+
     def open_settings(self, page: str = "General"):
         if self.proc:
             QMessageBox.information(self, APP_NAME, tr("Close the game before changing settings."))
@@ -3015,6 +3173,8 @@ class MainWindow(QMainWindow):
         self.close()
 
     def _reload_all(self, background: bool = True):
+        self.mods_btn.setVisible(self.cfg.get("mods_enabled") == "1")
+        self.refresh_mods_state()
         accent = self.cfg.get("accent")
         app = QApplication.instance()
         app.setProperty("accent", accent)
@@ -3030,6 +3190,11 @@ class MainWindow(QMainWindow):
         self.refresh_header()
 
     def closeEvent(self, e):  # noqa: N802
+        from .mods_ui import job
+        if job().running and QMessageBox.question(
+                self, APP_NAME, tr("A mod is still being installed. Quit anyway?")) != QMessageBox.Yes:
+            e.ignore()
+            return
         if self.proc and self.proc.poll() is None:
             QMessageBox.information(self, APP_NAME, tr("The game is still running. Close the game first, "
                                     "so the launcher can restore the original files."))
@@ -3133,6 +3298,14 @@ def setup_needed(cfg: Config) -> bool:
     return True
 
 
+def _load_ahead(cfg: Config) -> None:
+    """Fetch what the main window shows first while the player goes through the setup."""
+    run_bg(news.fetch_story)
+    if not cfg.get("background") and cfg.get("background_online") != "0":
+        nsfw = cfg.get("background_nsfw") == "1"
+        run_bg(lambda: wallpapers.fetch_new(nsfw, only_first=True))
+
+
 def main() -> int:
     paths.ensure_dirs()
     try:
@@ -3154,6 +3327,8 @@ def main() -> int:
     cfg = Config()
     app.setProperty("accent", cfg.get("accent"))
     app.setStyleSheet(build_style(cfg.get("accent")))
+    if setup_needed(cfg):
+        _load_ahead(cfg)
     if cfg.get("setup_done") != "1" and cfg.get("language") in ("", "auto"):
         # First start: ask for the language before anything else is shown.
         dlg = LanguageDialog(i18n.system_language())

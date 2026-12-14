@@ -28,7 +28,7 @@ from .ui import (address_value, check_game_folder, link_address_fields, ANDROID_
 LOCAL_NAME = N_("This PC")
 GAME_VERSION = "7.2.0"
 
-WELCOME, GAME, CHOICE, REMOTE, LOCAL, ANDROID, PATCH, DONE = range(8)
+WELCOME, GAME, CHOICE, REMOTE, LOCAL, ANDROID, PATCH, MODS, DONE = range(9)
 
 
 class LocalDownloads(QWidget):
@@ -262,7 +262,8 @@ class NewLocalServer(QDialog):
             self.move(p.geometry().center() - self.rect().center())
         super().showEvent(e)
 TITLES = {WELCOME: N_("Welcome"), GAME: N_("Game folder"), CHOICE: N_("Server"), REMOTE: N_("Server address"),
-          LOCAL: N_("Server on this PC"), ANDROID: N_("Android data"), PATCH: N_("Client patch"), DONE: N_("Done")}
+          LOCAL: N_("Server on this PC"), ANDROID: N_("Android data"), PATCH: N_("Client patch"), MODS: N_("Mods"),
+          DONE: N_("Done")}
 
 
 class SetupWizard(QDialog):
@@ -302,7 +303,7 @@ class SetupWizard(QDialog):
         self.steps_box.addLayout(brand)
         self.steps_box.addSpacing(18)
         self.step_rows: list[tuple[QLabel, QLabel]] = []
-        for _ in range(7):
+        for _ in range(8):
             row = QHBoxLayout()
             row.setSpacing(12)
             dot = QLabel()
@@ -327,13 +328,15 @@ class SetupWizard(QDialog):
         close.setIconSize(QSize(20, 20))
         close.setFixedSize(32, 32)
         close.clicked.connect(self.reject)
+        self.close_btn = close
         top.addWidget(close)
         right.addLayout(top)
         right.addSpacing(6)
 
         self.stack = QStackedWidget()
         for build in (self._page_welcome, self._page_game, self._page_choice, self._page_remote,
-                      self._page_local, self._page_android, self._page_patch, self._page_done):
+                      self._page_local, self._page_android, self._page_patch, self._page_mods,
+                      self._page_done):
             self.stack.addWidget(build())
         right.addWidget(self.stack, 1)
 
@@ -381,12 +384,12 @@ class SetupWizard(QDialog):
 
     def _flow(self) -> list[int]:
         middle = [LOCAL, ANDROID] if self.use_local.isChecked() else [REMOTE]
-        return [WELCOME, GAME, CHOICE, *middle, PATCH, DONE]
+        return [WELCOME, GAME, CHOICE, *middle, PATCH, MODS, DONE]
 
     def _paint_steps(self, current: int):
         flow = self._flow()
         if not (self.use_local.isChecked() or self.use_remote.isChecked()):
-            flow = [WELCOME, GAME, CHOICE, REMOTE, PATCH, DONE]  # until a server kind is picked
+            flow = [WELCOME, GAME, CHOICE, REMOTE, PATCH, MODS, DONE]  # until a server kind is picked
         pos = flow.index(current) if current in flow else 0
         for i, (dot, text) in enumerate(self.step_rows):
             if i >= len(flow):
@@ -424,7 +427,7 @@ class SetupWizard(QDialog):
 
     @property
     def _busy(self) -> bool:
-        return self.downloads.busy
+        return self.downloads.busy or self.xxmi_row.busy
 
     def _back(self):
         if self._history and not self._busy:
@@ -495,6 +498,7 @@ class SetupWizard(QDialog):
         self.next_btn.setEnabled(not why)
         self.why.setText(why)
         self.back_btn.setEnabled(not self._busy)
+        self.close_btn.setEnabled(not self._busy)
 
     # -- pages -----------------------------------------------------------------------------
     def _page_welcome(self) -> QWidget:
@@ -651,6 +655,59 @@ class SetupWizard(QDialog):
         v.addStretch()
         return w
 
+    def _page_mods(self) -> QWidget:
+        w, v = self._page()
+        self._text(v, tr("Do you want to use mods, for example from "
+                         '<a href="https://gamebanana.com/games/8552">GameBanana</a>? The launcher can '
+                         "browse, install and switch them. You can change this any time under "
+                         "<b>Settings → Game</b>."))
+        self.mods_no = self._choice(tr("No mods\nThe launcher shows nothing about mods."))
+        self.mods_yes = self._choice(tr("Use mods\nAdds a Mods button on the left. Needs a 3DMigoto "
+                                        "mod loader such as XXMI, which the launcher can download."))
+        group = QButtonGroup(w)
+        for b in (self.mods_no, self.mods_yes):
+            group.addButton(b)
+            v.addWidget(b)
+        row = QHBoxLayout()
+        self.mods_loader = QLineEdit(self.cfg.get("mods_loader_dir"))
+        self.mods_loader.setPlaceholderText(tr("Mod loader folder (optional, can be set later)"))
+        row.addWidget(self.mods_loader, 1)
+        browse = QPushButton(tr("Browse"))
+        browse.clicked.connect(self._browse_mods_loader)
+        self.mods_browse = browse
+        row.addWidget(browse)
+        v.addLayout(row)
+        self._text(v, tr("Download XXMI here, or choose where XXMI or GIMI is installed. The launcher "
+                         "finds its <b>Mods</b> folder and makes it if it is missing. "
+                         '<a href="https://github.com/SpectrumQT/XXMI-Launcher">XXMI on GitHub</a>'), "muted")
+        from .mods_ui import XxmiRow
+        self.xxmi_row = XxmiRow(self.cfg, lambda: self.mods_loader.text().strip())
+        self.xxmi_row.folder_ready.connect(self.mods_loader.setText)
+        self.xxmi_row.folder_ready.connect(lambda _f: self.mods_yes.setChecked(True))
+        self.xxmi_row.busy_changed.connect(self._xxmi_busy)
+        self.mods_loader.textChanged.connect(lambda _t: self.xxmi_row.refresh())
+        v.addWidget(self.xxmi_row)
+        self.mods_yes.toggled.connect(self.mods_loader.setEnabled)
+        (self.mods_yes if self.cfg.get("mods_enabled") == "1" else self.mods_no).setChecked(True)
+        self.mods_yes.toggled.connect(self.xxmi_row.setEnabled)
+        self.mods_loader.setEnabled(self.mods_yes.isChecked())
+        self.xxmi_row.setEnabled(self.mods_yes.isChecked())
+        v.addStretch()
+        return w
+
+    def _xxmi_busy(self, busy: bool):
+        # Back, Next and closing are off too (_busy); Cancel in the row is the way out.
+        for w in (self.mods_no, self.mods_yes, self.mods_browse):
+            w.setEnabled(not busy)
+        self.mods_loader.setEnabled(not busy and self.mods_yes.isChecked())
+        self._update_next()
+
+    def _browse_mods_loader(self):
+        p = QFileDialog.getExistingDirectory(self, tr("Select folder"), self.mods_loader.text())
+        if p:
+            self.mods_loader.setText(p)
+            self.mods_yes.setChecked(True)
+
     def _page_done(self) -> QWidget:
         w, v = self._page()
         self._text(v, tr("<b>All set.</b> Press Finish to save. Then press <b>Start Game</b>."))
@@ -798,6 +855,8 @@ class SetupWizard(QDialog):
             lines.append(tr('Server: {name} ({address})').format(name=srv.name, address=srv.address))
         lines.append(tr("Patch: ") + (tr("verified release") if self.patch_release.isChecked()
                                   else self.patch_file.text().strip()))
+        lines.append(tr("Mods: ") + ((self.mods_loader.text().strip() or tr("on, loader folder not set yet"))
+                                     if self.mods_yes.isChecked() else tr("off")))
         self.summary.setText("<br>".join(lines))
 
     def _finish(self):
@@ -814,6 +873,9 @@ class SetupWizard(QDialog):
         c.set("patch_source", "release" if self.patch_release.isChecked() else "file")
         if self.patch_file_btn.isChecked():
             c.set("patch_file", self.patch_file.text().strip())
+        c.set("mods_enabled", "1" if self.mods_yes.isChecked() else "0")
+        if self.mods_yes.isChecked():
+            c.set("mods_loader_dir", self.mods_loader.text().strip())
         c.set("setup_done", "1")
         c.save()
         self.accept()

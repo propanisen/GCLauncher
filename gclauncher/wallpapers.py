@@ -11,6 +11,7 @@ rating:safe and also skips pictures tagged as revealing (SUGGESTIVE). With NSFW 
 from __future__ import annotations
 
 import json
+import threading
 import time
 import urllib.parse
 from dataclasses import asdict, dataclass
@@ -102,8 +103,22 @@ def _image_url(post: dict) -> str:
     return post.get("jpeg_url") or post.get("file_url") or ""
 
 
-def fetch_new(nsfw: bool) -> Picture | None:
-    """Download one new landscape picture; drops the oldest beyond KEEP. None if nothing new."""
+_fetching = threading.Lock()
+
+
+def fetch_new(nsfw: bool, only_first: bool = False) -> Picture | None:
+    """Download one new landscape picture; drops the oldest beyond KEEP. None if nothing new.
+
+    One download at a time. only_first: a saved picture will do, such as the one the setup
+    assistant's download has just finished.
+    """
+    with _fetching:
+        if only_first and (have := saved(nsfw)):
+            return have[-1]
+        return _fetch_new(nsfw)
+
+
+def _fetch_new(nsfw: bool) -> Picture | None:
     posts = json.loads(updater._get(_api(nsfw), timeout=20))
     data = _load()
     have = {p.id for p in data["pictures"]}

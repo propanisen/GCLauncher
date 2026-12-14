@@ -1,0 +1,60 @@
+# Mods
+
+[← Back to the README](../README.md)
+
+Mods are optional. The setup assistant asks whether you want them; *Settings → Game → Mods*
+turns them on or off at any time (off hides the button and starts the game without XXMI;
+installed mods stay). With mods on,
+the puzzle button on the left opens the mods window.
+
+Mods for the anime game are made for 3DMigoto, so they need a mod loader. **Download XXMI** (in
+the assistant, the settings and the mods window) sets one up without any clicks in XXMI itself:
+
+- the portable [XXMI Launcher](https://github.com/SpectrumQT/XXMI-Launcher) from its newest
+  GitHub release, checked against the SHA-256 GitHub lists for the file;
+- its packages, installed the way XXMI installs them: XXMI's libraries
+  ([XXMI-Libs-Package](https://github.com/SpectrumQT/XXMI-Libs-Package)), the FPS unlocker
+  ([GI-FPS-Unlocker-Package](https://github.com/SpectrumQT/GI-FPS-Unlocker-Package)) and the
+  part for this game, [GIMI](https://github.com/SilentNightSound/GIMI-Package), with `d3dx.ini` and the
+  `Mods` folder. Each zip is checked against the ECDSA signature in its release notes with the
+  public key XXMI uses for it, and each library against its signed `Manifest.json`. XXMI's
+  settings are updated so it treats them as installed.
+
+All of it goes into the launcher's data folder (`XXMI`), and the folder is filled in. With mods
+on, **Start Game** first checks GitHub for newer packages (an old copy is used if that fails) and
+then starts the game through XXMI without its window (`--nogui --xxmi GIMI`): the launcher puts
+the patch in as always, enters the game folder in XXMI's settings, and XXMI starts the game,
+loads GIMI into it and quits. XXMI also turns the game's *Dynamic Character Resolution* off,
+which mods need. On Windows XXMI
+needs admin rights, so Windows asks for them at every start with mods. If that start fails, the
+launcher says so and shows the log of each step (`session.log` in its log folder).
+
+You can also choose a folder where XXMI or GIMI is already installed, in the assistant, the
+settings or at the top of the mods window. The launcher looks for `d3dx.ini` in that folder and
+up to three levels below (XXMI keeps this game's copy in its `GIMI` subfolder) and makes the
+`Mods` folder there if it is missing.
+
+- **GameBanana** — the newest mods for the anime game, or sorted by updates, likes, downloads or views, and
+  a search. **Install** (or a double-click) downloads the mod's archive and unpacks it into its
+  own folder under `Mods`; with several files it asks which one. A file with a program (`.exe`)
+  inside, or one GameBanana's virus check did not pass, is only installed after you confirm.
+  A download can be cancelled, and it goes on when you close the mods window; the **Mods** row
+  in the main window shows it (with **Cancel**). How fast it is depends on GameBanana's file
+  servers.
+  Mods that GameBanana marks as mature (its *warn* and *hide* ratings) stay hidden until you tick
+  **Show mature mods**; GameBanana does not require an account to list them, so the filter is the
+  launcher's own.
+- **Installed** — every folder in `Mods`. Untick a mod to switch it off: its folder is renamed to
+  `DISABLED_<name>`, which 3DMigoto skips. **Install from archive…** takes a `.zip`, `.7z` or
+  `.rar` from any source; **Install from folder…** copies a mod you unpacked yourself. `.zip` works
+  everywhere; `.7z` and `.rar` need 7-Zip, `unrar` or `bsdtar` (Windows 10 and later ship `tar`,
+  which reads all three).
+
+With mods on, the main window's status card has a **Mods** row: the installed GIMI and XXMI
+versions and any newer ones on GitHub (installed on the next start), or the mod being
+installed.
+
+The launcher only asks GameBanana when you open the window, turn a page or search. It keeps the
+answers for ten minutes and the preview pictures on disk, and spaces its requests, so it does not
+run into GameBanana's limits. A mod's GameBanana details go into a `modinfo.json` in its folder,
+the same file Cultivation writes.
