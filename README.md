@@ -8,7 +8,7 @@ Pick a server, press play. GCLauncher starts the game (through Proton on Linux, 
 Windows), swaps in the client patch for the duration of a session, and restores the original
 files afterwards — your game folder is never left modified.
 
-**Works with game version 7.2.0** (the version the patch and the AstaPS server target). The
+**Works with the anime game 7.2.0** (the version the patch and the AstaPS server target). The
 launcher reads your client's version and warns if it does not match the server's.
 
 <img src="docs/screenshot.png" width="760" alt="GCLauncher main window">
@@ -53,7 +53,7 @@ launcher reads your client's version and warns if it does not match the server's
   (see [Local server](#local-server)).
 - **Profiles** — save complete game setups (game folder, prefix, Proton, patch, server) and switch
   between them.
-- **Changing backgrounds** — a new picture of the game from Konachan on every start (safe
+- **Changing backgrounds** — a new picture of the anime game from Konachan on every start (safe
   pictures only unless you allow NSFW), the last 10 kept for offline use; or your own picture.
   An accent colour for the buttons.
 - **15 languages** — the same languages the game offers: English, Simplified and Traditional
@@ -70,7 +70,7 @@ launcher reads your client's version and warns if it does not match the server's
   on Bazzite. dwproton is downloaded automatically on first launch if it isn't already installed.
 - **Windows:** Windows 10 or 11 (64-bit). Nothing else to install; no Proton, no admin rights
   (see [Windows](#windows)).
-- The game files in **version 7.2.0**: the folder with `GenshinImpact.exe` (the launcher does not
+- The files of the **anime game 7.2.0**: the folder with `GenshinImpact.exe` (the launcher does not
   download the game). The client
   version must match the server's.
 - A running Grasscutter-based server for 7.2.0, e.g.
@@ -178,7 +178,7 @@ changed one by one under ⚙.
   after a crash, download or update dwproton, clear the in-game browser cache, add, edit or
   remove a server, switch the profile, open the account page, start or stop the local server,
   and open the game folder, logs, Wine prefix or config folder.
-- **Background** — a new picture of the game from [Konachan](https://konachan.net) on
+- **Background** — a new picture of the anime game from [Konachan](https://konachan.net) on
   every start; the source is linked in the corner. Safe mode (the default) uses konachan.net,
   asks only for pictures rated safe and also skips pictures tagged as revealing. *Settings →
   General → Allow NSFW pictures* switches to konachan.com without a filter. The launcher keeps
