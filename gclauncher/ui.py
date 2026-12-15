@@ -2667,7 +2667,8 @@ class MainWindow(QMainWindow):
         if not srv:
             self.play_hint.setText(tr("Add a server first."))
             return
-        open_url(f"{srv.base_url}/account")
+        # The page picks the browser's language otherwise, not the one set here.
+        open_url(f"{srv.base_url}/account?lang={i18n.current()}")
 
     def switch_profile(self, name: str):
         if self.proc:
