@@ -1,9 +1,9 @@
-"""Check a folder with the Android 7.2 game data (the server's download mirror).
+"""Check a folder with the Android game data (the server's download mirror).
 
-The layout and version numbers are the ones of Grasscutter's tools/android-mirror-7.2.0
-(versions.json and README): the resources under client_game_res, the game data and the silence
-data under client_design_data. Each part has a list of its files (one JSON object per line with
-remoteName and fileSize); a folder is complete when every listed file is there with that size.
+The layout and version numbers are the ones of Grasscutter-Android's server-mirror (versions/*.json
+and README): the resources under client_game_res, the game data and the silence data under
+client_design_data. Each part has a list of its files (one JSON object per line with remoteName and
+fileSize); a folder is complete when every listed file is there with that size.
 """
 from __future__ import annotations
 
@@ -11,11 +11,28 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
-BRANCH = "7.2_live"
-RES_DIR = f"client_game_res/{BRANCH}/output_49008628_644b3d946e/client/Android"
+
+@dataclass(frozen=True)
+class Layout:
+    version: str
+    res_dir: str
+    data_dir: str
+    silence_dir: str
+
+
+def _layout(version: str, branch: str, res: str, data: str, silence: str) -> Layout:
+    return Layout(version,
+                  f"client_game_res/{branch}/output_{res}/client/Android",
+                  f"client_design_data/{branch}/output_{data}/client/General/AssetBundles",
+                  f"client_design_data/{branch}/output_{silence}/client_silence/General/AssetBundles")
+
+
+# Newest first: a folder that holds several versions is shown as the newest one found.
+LAYOUTS = (
+    _layout("7.3", "7.3_live", "49816948_30cc7b4fba", "49996788_0000000000", "49994050_0000000000"),
+    _layout("7.2", "7.2_live", "49008628_644b3d946e", "49008628_0000000000", "48722240_0000000000"),
+)
 RES_LISTS = ("res_versions_external", "res_versions_medium", "res_versions_streaming")
-DATA_DIR = f"client_design_data/{BRANCH}/output_49008628_0000000000/client/General/AssetBundles"
-SILENCE_DIR = f"client_design_data/{BRANCH}/output_48722240_0000000000/client_silence/General/AssetBundles"
 TOP_FOLDERS = ("client_game_res", "client_design_data")
 
 # Parts of the mirror, as named in the launcher (English; translated where shown).
@@ -31,6 +48,7 @@ class MirrorCheck:
     listed: int = 0                               # files named in the lists that were found
     missing: int = 0                              # of these, not there or with another size
     size: int = 0                                 # bytes of all listed files
+    version: str = ""                             # game version of the data, e.g. "7.3"
 
     @property
     def complete(self) -> bool:
@@ -67,6 +85,16 @@ def _present(base: Path, rels: list[str], size: int) -> bool:
     return False
 
 
+def _found_layout(folder: Path) -> Layout:
+    """The newest layout with at least one of its lists in the folder; the newest if none has."""
+    for layout in LAYOUTS:
+        lists = [folder / layout.res_dir / n for n in RES_LISTS]
+        lists += [folder / layout.data_dir / "data_versions", folder / layout.silence_dir / "data_versions"]
+        if any(p.is_file() for p in lists):
+            return layout
+    return LAYOUTS[0]
+
+
 def check(folder: Path) -> MirrorCheck:
     """Look at `folder` and every file its lists name. Reads only file sizes, no contents."""
     result = MirrorCheck(folder)
@@ -74,13 +102,14 @@ def check(folder: Path) -> MirrorCheck:
         result.parent_hint = folder.parent
         return result
 
+    layout = _found_layout(folder)
+    result.version = layout.version
     parts = []  # (part name, base folder, list files, how to find a listed file)
-    res = folder / RES_DIR
+    res = folder / layout.res_dir
     parts.append((RESOURCES, res, [res / n for n in RES_LISTS], _res_candidates))
-    parts.append((GAME_DATA, folder / DATA_DIR, [folder / DATA_DIR / "data_versions"],
-                  lambda n: [n]))
-    parts.append((SILENCE_DATA, folder / SILENCE_DIR, [folder / SILENCE_DIR / "data_versions"],
-                  lambda n: [n]))
+    data, silence = folder / layout.data_dir, folder / layout.silence_dir
+    parts.append((GAME_DATA, data, [data / "data_versions"], lambda n: [n]))
+    parts.append((SILENCE_DATA, silence, [silence / "data_versions"], lambda n: [n]))
 
     for name, base, lists, where in parts:
         found = [p for p in lists if p.is_file()]

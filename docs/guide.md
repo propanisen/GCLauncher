@@ -13,7 +13,7 @@ still missing.
 
 1. **Game folder** — it searches your home folder, mounted drives and Wine prefixes (on
    Windows: all drives) for `GenshinImpact.exe` (network shares are skipped) and lists what it
-   found with the game version; versions other than 7.2.0 are marked. Pick one or choose the
+   found with the game version; versions other than 7.3.0 and 7.2.0 are marked. Pick one or choose the
    folder yourself. On Windows, a folder the launcher may not write to (such as
    `C:\Program Files`) gets a warning first (see [Windows](windows.md)).
 2. **Server** — either *I have a server*: enter its address (IP, host name or `https://` URL) and port (Grasscutter's default is

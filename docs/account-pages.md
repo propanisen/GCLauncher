@@ -22,4 +22,4 @@ addresses pass through unchanged.
   game starts and closes. **☰ → Clear in-game browser cache** does it by hand.
 - Turn it off under *Settings → Game → Account pages*. The proxy's log is
   `~/.local/state/gclauncher/browser-proxy.log`.
-- Needs a server with the account page (Grasscutter 7.2.0 from v7.2.0-26 on).
+- Needs a server with the account page (Grasscutter 7.2.0 from v7.2.0-26 on, and every 7.3.0 release).

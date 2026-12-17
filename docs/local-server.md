@@ -6,7 +6,7 @@ For playing without a separate server machine, the setup assistant, **＋ → Ne
 PC** or *Settings → Local server* set one up on this PC. Each download shows a progress bar:
 
 1. **Download server** fetches the latest
-   [Grasscutter 7.2.0](https://github.com/propanisen/Grasscutter) release, checks its SHA-256 and
+   [Grasscutter](https://github.com/propanisen/Grasscutter) release, checks its SHA-256 and
    unpacks it to `~/.local/share/gclauncher/server`. Doing it again updates the server and keeps
    your `config.json` and `resources/`.
 2. **Download resources** puts the resource pack into `resources/` (about 500 MB to download,
@@ -47,7 +47,7 @@ stays.
 
 The [Android app](https://github.com/propanisen/Grasscutter-Android) downloads about 78 GB of
 game data after the first login. If you have these files in a folder (see the
-[mirror guide](https://github.com/propanisen/Grasscutter/blob/main/tools/android-mirror-7.2.0/README.md)),
+[mirror guide](https://github.com/propanisen/Grasscutter-Android/blob/main/server-mirror/README.md)),
 choose it in the setup assistant or under *Settings → Local server → Android data*; phones then
 download from this PC. When the local server starts, the launcher sets `server.http.mirrorPath`
 in its `config.json` and, because phones cannot reach `127.0.0.1`, also sets the access

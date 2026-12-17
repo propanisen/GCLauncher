@@ -141,7 +141,7 @@ def download_server(folder: Path, progress=None, tick=None) -> str:
     say("Unpacking the server…")
     if tick:
         tick(None, "Unpacking…")
-    _unzip_stripped(tmp, folder)  # the zip's top folder is grasscutter-7.2.0-N/
+    _unzip_stripped(tmp, folder)  # the zip's top folder is grasscutter-<version>-N/
     for script in folder.glob("*.sh"):
         script.chmod(0o755)
     tmp.unlink(missing_ok=True)

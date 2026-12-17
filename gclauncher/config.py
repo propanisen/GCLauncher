@@ -3,7 +3,7 @@
 Example:
 
     [launcher]
-    game_dir = /games/AnimeGame/7.2.0 Global
+    game_dir = /games/AnimeGame/7.3.0 Global
     active_server = Home
     proton = GE-Proton
     prefix = ~/.local/share/gclauncher/prefix
@@ -15,7 +15,7 @@ Example:
     port = 8088
 
     [profile.Main]          # a saved set of the game settings (PROFILE_KEYS)
-    game_dir = /games/AnimeGame/7.2.0 Global
+    game_dir = /games/AnimeGame/7.3.0 Global
     ...
 """
 

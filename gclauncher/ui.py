@@ -36,8 +36,7 @@ from . import i18n
 from .i18n import N_, tr
 
 REPO_URL = f"https://github.com/{updater.LAUNCHER_REPO}"
-ANDROID_MIRROR_GUIDE = (f"https://github.com/{news.SERVER_REPO}/blob/main/tools/android-mirror-7.2.0/"
-                        "README.md")
+ANDROID_MIRROR_GUIDE = f"https://github.com/{news.ANDROID_REPO}/blob/main/server-mirror/README.md"
 
 # Colours of the dark panels (settings, setup assistant, small dialogs).
 PANEL = "#161a36"
@@ -56,7 +55,7 @@ DEFAULT_ACCENT = ACCENTS["Gold"]
 
 # The projects linked on the right side of the main window: (icon, tooltip, url).
 PROJECT_LINKS = (
-    ("github", N_("Grasscutter 7.2.0: the server"), f"https://github.com/{news.SERVER_REPO}"),
+    ("github", N_("Grasscutter: the server"), f"https://github.com/{news.SERVER_REPO}"),
     ("rocket", N_("GCLauncher: this launcher"), REPO_URL),
     ("phone", N_("Grasscutter-Android: the app for phones"), f"https://github.com/{news.ANDROID_REPO}"),
     ("layers", N_("Grasscutter-Resource: the resource pack"), "https://github.com/propanisen/Grasscutter-Resource"),
@@ -432,7 +431,7 @@ MIRROR_PARTS = {android_mirror.RESOURCES: N_("resources"), android_mirror.GAME_D
 
 
 def android_mirror_text(result: "android_mirror.MirrorCheck") -> str:
-    """Rich text that says whether a folder holds the Android 7.2 game data, and what is missing."""
+    """Rich text that says whether a folder holds the Android game data, and what is missing."""
     if result.parent_hint:
         return tr('<span style="color:#ef6b6b">✘ This is a sub-folder of the Android data.</span> '
                   'Choose the folder above it: {folder}').format(folder=html.escape(str(result.parent_hint)))
@@ -441,9 +440,9 @@ def android_mirror_text(result: "android_mirror.MirrorCheck") -> str:
                   'the folders client_game_res and client_design_data (see the mirror guide).')
     if result.complete:
         url = f"http://{local_server.lan_ip() or '127.0.0.1'}:{local_server.DISPATCH_PORT}/mirror"
-        return tr('<span style="color:#7ee2a0">✔ Android 7.2 game data complete ({count} files, {size} GB)</span>'
-                  ' · phones download it from {url}').format(count=result.listed, size=round(result.size / 2**30),
-                                                              url=url)
+        return tr('<span style="color:#7ee2a0">✔ Android {version} game data complete ({count} files, {size} GB)</span>'
+                  ' · phones download it from {url}').format(version=result.version, count=result.listed,
+                                                              size=round(result.size / 2**30), url=url)
     lines = []
     parts = ", ".join(tr(MIRROR_PARTS[p]) for p in dict.fromkeys(result.missing_parts))
     if parts:
@@ -1082,7 +1081,7 @@ class SettingsDialog(QDialog):
 
         self._section(v, tr("Android data (optional)"))
         self.android_mirror = QLineEdit()
-        self.android_mirror.setPlaceholderText(tr("Folder with the Android 7.2 game data; empty = phones "
+        self.android_mirror.setPlaceholderText(tr("Folder with the Android game data; empty = phones "
                                                "download from the official server"))
         v.addLayout(self._with_browse(self.android_mirror, folder=True))
         self.android_state = QLabel("", objectName="muted", wordWrap=True)
@@ -2908,11 +2907,13 @@ class MainWindow(QMainWindow):
                 self._patch_failed(str(e))
             return
 
+        ver = patch.game_version(self.cfg.game_dir) if self.cfg.game_dir else None
+
         def work():
             try:
-                return patch.fetch_latest_release() if online else patch.cached_release()
+                return patch.fetch_latest_release(ver) if online else patch.cached_release(ver)
             except patch.PatchError:
-                cached = patch.cached_release()
+                cached = patch.cached_release(ver)
                 if cached:
                     return cached
                 raise
@@ -3193,7 +3194,7 @@ class MainWindow(QMainWindow):
         if background:
             self.apply_background(startup=True)
         self.reload_servers()
-        self.load_patch(online=False)
+        self.load_patch(online=True)  # the game folder, and with it the patch release, may have changed
         self.refresh_profile_state()
         self.refresh_local_state()
         self.refresh_header()

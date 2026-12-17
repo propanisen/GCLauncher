@@ -159,11 +159,26 @@ def _get(url: str, timeout: float = 30) -> bytes:
         return r.read()
 
 
-def cached_release() -> PatchInfo | None:
-    """Newest verified release already in the cache (works offline)."""
+# Game versions that need an older patch release. The patterns of a release only match the game
+# versions it was made for; versions not listed here get the latest release.
+PATCH_TAGS = {"7.2.0": "v0.3.0"}
+
+
+def release_tag_for(game_ver: str | None) -> str | None:
+    """The patch release this game version needs, or None for the latest one."""
+    return PATCH_TAGS.get(game_ver or "")
+
+
+def cached_release(game_ver: str | None = None) -> PatchInfo | None:
+    """Newest verified release already in the cache that fits the game version (works offline)."""
+    pinned = release_tag_for(game_ver)
     best = None
     for meta in paths.PATCH_CACHE.glob("*/release.json"):
         info = json.loads(meta.read_text())
+        if pinned and info.get("tag") != pinned:
+            continue
+        if not pinned and info.get("tag") in PATCH_TAGS.values():
+            continue
         dll = meta.parent / "ext.dll"
         if dll.is_file() and sha256(dll) == info["sha256"]:
             cand = PatchInfo(dll, info["sha256"], info["tag"], info.get("url", ""))
@@ -172,11 +187,14 @@ def cached_release() -> PatchInfo | None:
     return best[1] if best else None
 
 
-def fetch_latest_release() -> PatchInfo:
-    """Download the latest release DLL and verify it against SHA256SUMS."""
+def fetch_latest_release(game_ver: str | None = None) -> PatchInfo:
+    """Download the release DLL for the game version (the latest one unless PATCH_TAGS names
+    another) and verify it against SHA256SUMS."""
     from . import updater
+    pinned = release_tag_for(game_ver)
+    endpoint = f"releases/tags/{pinned}" if pinned else "releases/latest"
     try:
-        rel = updater.github_api(f"repos/{PATCH_REPO}/releases/latest")
+        rel = updater.github_api(f"repos/{PATCH_REPO}/{endpoint}")
     except Exception as e:  # noqa: BLE001
         raise PatchError(f"cannot query releases of {PATCH_REPO}: {e}") from e
     assets = {a["name"]: a["browser_download_url"] for a in rel.get("assets", [])}

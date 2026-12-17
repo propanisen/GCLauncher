@@ -8,8 +8,11 @@ Pick a server, press play. GCLauncher starts the game (through Proton on Linux, 
 Windows), swaps in the client patch for the duration of a session, and restores the original
 files afterwards — your game folder is never left modified.
 
-**Works with the anime game 7.2.0** (the version the patch and the AstaPS server target). The
-launcher reads your client's version and warns if it does not match the server's.
+**Works with the anime game 7.3.0 and 7.2.0.** The launcher reads your client's version, warns if
+it does not match the server's, and fetches the client patch release made for that version
+(v0.3.0 for 7.2.0, the newest one for 7.3.0). Like the server, it follows 7.3.0 for now and only
+every second or third game version after it. **Back up your game folder**: the official launcher
+updates the game, and a newer client cannot connect.
 
 <img src="docs/screenshot.png" width="760" alt="GCLauncher main window">
 <br>
@@ -43,9 +46,9 @@ launcher reads your client's version and warns if it does not match the server's
   [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher) (`umu-run`). dwproton is
   downloaded if it is missing.
 - **Windows:** Windows 10 or 11 (64-bit), nothing else to install.
-- The files of the **anime game 7.2.0**, the folder with `GenshinImpact.exe`. The launcher does not
+- The files of the **anime game 7.3.0** (or 7.2.0), the folder with `GenshinImpact.exe`. The launcher does not
   download the game.
-- A Grasscutter-based server for 7.2.0, such as
+- A Grasscutter-based server for the same version, such as
   [propanisen/Grasscutter](https://github.com/propanisen/Grasscutter) or
   [AstaPS](https://github.com/MeChen618/AstaPS). The launcher can also set one up on this PC.
 

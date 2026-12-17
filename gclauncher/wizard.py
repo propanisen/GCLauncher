@@ -26,7 +26,10 @@ from .ui import (address_value, check_game_folder, link_address_fields, ANDROID_
                  svg_icon)
 
 LOCAL_NAME = N_("This PC")
-GAME_VERSION = "7.2.0"
+# Client versions the server releases support, newest first. The setup assistant accepts any of
+# them; the main window warns when the game and the chosen server differ.
+GAME_VERSIONS = ("7.3.0", "7.2.0")
+GAME_VERSION = " / ".join(GAME_VERSIONS)  # shown in texts
 
 WELCOME, GAME, CHOICE, REMOTE, LOCAL, ANDROID, PATCH, MODS, DONE = range(9)
 
@@ -461,7 +464,7 @@ class SetupWizard(QDialog):
             if not patch.find_game_exe(gd):
                 return tr("Pick the game folder first")
             ver = patch.game_version(gd)
-            if ver and ver != GAME_VERSION:
+            if ver and ver not in GAME_VERSIONS:
                 return tr('This is version {ver}; the server needs {GAME_VERSION}').format(ver=ver, GAME_VERSION=GAME_VERSION)
         elif i == CHOICE:
             if not (self.use_local.isChecked() or self.use_remote.isChecked()):
@@ -748,7 +751,7 @@ class SetupWizard(QDialog):
             self.search_btn.setEnabled(True)
             for d in dirs:
                 ver = patch.game_version(d)
-                ok = not ver or ver == GAME_VERSION
+                ok = not ver or ver in GAME_VERSIONS
                 label = ver or tr("unknown version")
                 item = QListWidgetItem(f"{d}    —    {label}" + ("" if ok else tr(' (needs {GAME_VERSION})').format(GAME_VERSION=GAME_VERSION)))
                 item.setSizeHint(QSize(0, 38))
@@ -760,7 +763,9 @@ class SetupWizard(QDialog):
                     item.setForeground(QColor("#ef8a8a"))
                 self.game_list.addItem(item)
             if dirs and not self.game_dir.text():
-                best = next((i for i, d in enumerate(dirs) if patch.game_version(d) == GAME_VERSION), None)
+                rank = {v: n for n, v in enumerate(GAME_VERSIONS)}
+                found = [(rank[v], i) for i, d in enumerate(dirs) if (v := patch.game_version(d)) in rank]
+                best = min(found)[1] if found else None
                 if best is not None:
                     self.game_list.setCurrentRow(best)
             self._game_changed()
