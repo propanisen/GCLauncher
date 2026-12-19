@@ -30,31 +30,46 @@ needs admin rights, so Windows asks for them at every start with mods. If that s
 launcher says so and shows the log of each step (`session.log` in its log folder).
 
 You can also choose a folder where XXMI or GIMI is already installed, in the assistant, the
-settings or at the top of the mods window. The launcher looks for `d3dx.ini` in that folder and
+settings or under **Mod loader** at the top right of the mods window (it opens by itself while no
+loader is set up). The launcher looks for `d3dx.ini` in that folder and
 up to three levels below (XXMI keeps this game's copy in its `GIMI` subfolder) and makes the
 `Mods` folder there if it is missing.
 
-- **GameBanana** — the newest mods for the anime game, or sorted by updates, likes, downloads or views, and
-  a search. **Install** (or a double-click) downloads the mod's archive and unpacks it into its
+- **Discover** — mods from GameBanana, laid out like the site:
+  - **Sections** on the left (Skins, Other/Misc, UI, Objects, …) with the number of mods in each;
+    *All mods* shows every section.
+  - **New**, **Updated**, **Most liked**, **Most downloaded** and **Most viewed** at the top, and a
+    search. A search covers all sections on GameBanana's side; with a section chosen, only its
+    results are shown.
+  - **Best of** — GameBanana's best mods of today, this week, this month or all time, as three
+    big tiles (filled up from the longer periods when a period has fewer). Shown on the first page
+    without a search or section.
+  - Each tile shows the picture, the section, the name, the author, how long ago it was updated,
+    likes and views. Clicking a tile opens its details on the right: a bigger picture, when it
+    was added and updated, **Install** and **Open on GameBanana**.
+
+  **Install** (or a double-click) downloads the mod's archive and unpacks it into its
   own folder under `Mods`; with several files it asks which one. A file with a program (`.exe`)
   inside, or one GameBanana's virus check did not pass, is only installed after you confirm.
   A download can be cancelled, and it goes on when you close the mods window; the **Mods** row
   in the main window shows it (with **Cancel**). How fast it is depends on GameBanana's file
   servers.
   Mods that GameBanana marks as mature (its *warn* and *hide* ratings) stay hidden until you tick
-  **Show mature mods**; GameBanana does not require an account to list them, so the filter is the
-  launcher's own.
-- **Installed** — every folder in `Mods`. Untick a mod to switch it off: its folder is renamed to
-  `DISABLED_<name>`, which 3DMigoto skips. **Install from archive…** takes a `.zip`, `.7z` or
-  `.rar` from any source; **Install from folder…** copies a mod you unpacked yourself. `.zip` works
-  everywhere; `.7z` and `.rar` need 7-Zip, `unrar` or `bsdtar` (Windows 10 and later ship `tar`,
-  which reads all three).
+  **Show mature mods** (they then carry an *18+* mark); GameBanana does not require an account to
+  list them, so the filter is the launcher's own.
+- **Installed** — every folder in `Mods` as a tile with its picture and a switch. Switched off, a
+  mod is dimmed and marked *Off*: its folder is renamed to `DISABLED_<name>`, which 3DMigoto
+  skips. A double-click switches it too; a right-click opens the folder, the mod's GameBanana
+  page or removes it. The field at the top filters by name. **Install from archive…** takes a
+  `.zip`, `.7z` or `.rar` from any source; **Install from folder…** copies a mod you unpacked
+  yourself. `.zip` works everywhere; `.7z` and `.rar` need 7-Zip, `unrar` or `bsdtar` (Windows
+  10 and later ship `tar`, which reads all three).
 
 With mods on, the main window's status card has a **Mods** row: the installed GIMI and XXMI
 versions and any newer ones on GitHub (installed on the next start), or the mod being
 installed.
 
-The launcher only asks GameBanana when you open the window, turn a page or search. It keeps the
+The launcher only asks GameBanana when you open the window, choose a section or sort, turn a page or search. It keeps the
 answers for ten minutes and the preview pictures on disk, and spaces its requests, so it does not
 run into GameBanana's limits. A mod's GameBanana details go into a `modinfo.json` in its folder,
 the same file Cultivation writes.

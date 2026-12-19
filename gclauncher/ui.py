@@ -241,6 +241,24 @@ QDialog#light QLineEdit, QDialog#light QSpinBox, QDialog#light QPlainTextEdit {{
 #panel QListWidget#modlist::item {{ border-radius: 8px; padding: 4px; }}
 #panel QListWidget#modlist::item:selected {{ background: {SOFT}; color: #ffffff; }}
 #panel QListWidget#modlist::item:hover {{ background: rgba(255,255,255,14); }}
+#panel QListWidget#modgrid, #panel QListWidget#sections {{ background: transparent; border: none; outline: 0; }}
+#panel QListWidget#modgrid::item, #panel QListWidget#sections::item {{ background: transparent; border: none; }}
+#panel QPushButton#chip {{
+    border: 1px solid rgba(255,255,255,28); border-radius: 14px; padding: 4px 14px; background: rgba(255,255,255,8);
+    color: {MUTED}; font-weight: 600;
+}}
+#panel QPushButton#chip:hover {{ color: #ffffff; border-color: {_rgba(ACCENT, 0.6)}; }}
+#panel QPushButton#chip:checked {{ color: {ON_ACCENT}; background: {ACCENT}; border-color: {ACCENT}; }}
+#panel #loaderbox, #panel #detail {{
+    background: rgba(255,255,255,10); border: 1px solid rgba(255,255,255,22); border-radius: 12px;
+}}
+#panel QPushButton#tab {{
+    background: transparent; border: none; border-bottom: 3px solid transparent; border-radius: 0;
+    color: {MUTED}; font-weight: 700; font-size: 11pt; padding: 4px 2px 6px 2px; margin-right: 14px;
+}}
+#panel QPushButton#tab:hover {{ color: #ffffff; background: transparent; }}
+#panel QPushButton#tab:checked {{ color: #ffffff; border-bottom-color: {ACCENT}; }}
+#panel QLabel#detailpic {{ background: rgba(255,255,255,8); border-radius: 8px; }}
 #panel QToolButton#close {{ border: none; border-radius: 16px; background: transparent; }}
 #panel QToolButton#close:hover {{ background: rgba(255,255,255,25); }}
 #dlrow {{ background: rgba(255,255,255,12); border: 1px solid rgba(255,255,255,20); border-radius: 12px; }}

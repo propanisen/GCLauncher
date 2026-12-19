@@ -61,10 +61,24 @@ class OnlineMod:
     views: int
     visibility: str  # show | warn | hide
     category: str = ""
+    category_icon: str = ""
+    added: int = 0  # unix time
+    updated: int = 0  # unix time
+    big_image: str = ""  # larger preview picture for the detail view, may be empty
+    posts: int = 0
+    period: str = ""  # only for the best-of lists: today, week, month, ...
 
     @property
     def mature(self) -> bool:
         return self.visibility != "show"
+
+
+@dataclass
+class Category:
+    id: int
+    name: str
+    count: int
+    icon: str
 
 
 @dataclass
@@ -132,11 +146,14 @@ def _get_json(url: str):
     return data
 
 
-def _image(record: dict) -> str:
+def _image(record: dict, big: bool = False) -> str:
     for img in (record.get("_aPreviewMedia") or {}).get("_aImages") or []:
-        small = img.get("_sFile220") or img.get("_sFile100") or img.get("_sFile")
-        if img.get("_sBaseUrl") and small:
-            return f"{img['_sBaseUrl']}/{small}"
+        if big:
+            name = img.get("_sFile530") or img.get("_sFile")
+        else:
+            name = img.get("_sFile220") or img.get("_sFile100") or img.get("_sFile")
+        if img.get("_sBaseUrl") and name:
+            return f"{img['_sBaseUrl']}/{name}"
     return ""
 
 
@@ -153,23 +170,70 @@ def _online(record: dict) -> OnlineMod | None:
         views=int(record.get("_nViewCount") or 0),
         visibility=record.get("_sInitialVisibility") or "show",
         category=(record.get("_aRootCategory") or {}).get("_sName", ""),
+        category_icon=(record.get("_aRootCategory") or {}).get("_sIconUrl", ""),
+        added=int(record.get("_tsDateAdded") or 0),
+        updated=int(record.get("_tsDateModified") or record.get("_tsDateAdded") or 0),
+        big_image=_image(record, big=True),
     )
 
 
+def categories() -> list[Category]:
+    """The game's mod sections on GameBanana, the biggest first."""
+    q = urllib.parse.urlencode({"_idGameRow": GAME_ID, "_sSort": "a_to_z", "_bShowEmpty": "true"})
+    data = _get_json(f"{API}/Mod/Categories?{q}")
+    found = [Category(id=int(c["_idRow"]), name=c.get("_sName", ""), count=int(c.get("_nItemCount") or 0),
+                      icon=c.get("_sIconUrl", ""))
+             for c in data if isinstance(c, dict) and c.get("_idRow") and not c.get("_bIsObsolete")]
+    return sorted(found, key=lambda c: -c.count)
+
+
+PERIODS = ("today", "week", "month", "3month", "6month", "year", "alltime")
+
+
+def top(mature: bool = False) -> dict[str, list[OnlineMod]]:
+    """GameBanana's best mods of today, this week, this month, ..., by period."""
+    data = _get_json(f"{API}/Game/{GAME_ID}/TopSubs")
+    best: dict[str, list[OnlineMod]] = {}
+    for r in data if isinstance(data, list) else []:
+        if r.get("_sModelName") != "Mod" or not r.get("_idRow"):
+            continue
+        m = OnlineMod(
+            id=int(r["_idRow"]), name=r.get("_sName", ""),
+            author=(r.get("_aSubmitter") or {}).get("_sName", ""),
+            url=r.get("_sProfileUrl", f"https://gamebanana.com/mods/{r['_idRow']}"),
+            image=r.get("_sImageUrl") or r.get("_sThumbnailUrl") or "",
+            likes=int(r.get("_nLikeCount") or 0), views=0,
+            visibility=r.get("_sInitialVisibility") or "show",
+            category=(r.get("_aRootCategory") or {}).get("_sName", ""),
+            category_icon=(r.get("_aRootCategory") or {}).get("_sIconUrl", ""),
+            big_image=r.get("_sImageUrl") or "", posts=int(r.get("_nPostCount") or 0),
+            period=r.get("_sPeriod") or "")
+        if mature or not m.mature:
+            best.setdefault(m.period, []).append(m)
+    return best
+
+
 def browse(page: int = 1, sort: str = "newest", search: str = "",
-           mature: bool = False) -> tuple[list[OnlineMod], bool, int]:
-    """One page of mods; returns (mods, more pages follow, mature mods left out)."""
+           mature: bool = False, category: int = 0,
+           category_name: str = "") -> tuple[list[OnlineMod], bool, int]:
+    """One page of mods; returns (mods, more pages follow, mature mods left out).
+
+    A search cannot be limited to a section on GameBanana's side, so its results are filtered by
+    category_name here."""
     if search.strip():
         q = urllib.parse.urlencode({"_nPage": page, "_sOrder": "best_match", "_idGameRow": GAME_ID,
                                     "_sSearchString": search.strip(), "_sModelName": "Mod"})
         data = _get_json(f"{API}/Util/Search/Results?{q}")
     else:
-        q = urllib.parse.urlencode({"_nPage": page, "_nPerpage": PER_PAGE,
-                                    "_aFilters[Generic_Game]": GAME_ID,
-                                    "_sSort": SORTS.get(sort, SORTS["newest"])})
-        data = _get_json(f"{API}/Mod/Index?{q}")
+        params = {"_nPage": page, "_nPerpage": PER_PAGE, "_aFilters[Generic_Game]": GAME_ID,
+                  "_sSort": SORTS.get(sort, SORTS["newest"])}
+        if category:
+            params["_aFilters[Generic_Category]"] = int(category)
+        data = _get_json(f"{API}/Mod/Index?{urllib.parse.urlencode(params)}")
     meta = data.get("_aMetadata") or {}
     mods = [m for m in (_online(r) for r in data.get("_aRecords") or []) if m]
+    if search.strip() and category_name:
+        mods = [m for m in mods if m.category == category_name]
     shown = mods if mature else [m for m in mods if not m.mature]
     return shown, not meta.get("_bIsComplete", True), len(mods) - len(shown)
 

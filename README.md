@@ -31,8 +31,8 @@ updates the game, and a newer client cannot connect.
   [dwproton](https://dawn.wine/dawn-winery/dwproton) on Linux, directly on Windows.
 - **Safe patching** — the checksum-verified patch is in the game folder only while the game runs;
   an interrupted session is repaired on the next start.
-- **Mods** — browse [GameBanana](https://gamebanana.com/games/8552), install with one click and
-  switch mods on and off. The launcher sets up XXMI with GIMI for you ([mods](docs/mods.md)).
+- **Mods** — browse [GameBanana](https://gamebanana.com/games/8552) by section, with its best
+  mods of the week, install with one click and switch mods on and off. The launcher sets up XXMI with GIMI for you ([mods](docs/mods.md)).
 - **Local server** — download, start and stop one or more servers on this PC, with MongoDB, Java and
   backups ([local server](docs/local-server.md)).
 - **Account pages on your server** — **Register now** and **Forgot password** in the login window
