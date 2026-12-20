@@ -8,6 +8,7 @@ as "63 of 110 MB · 8.4 MB/s · 6 s left".
 from __future__ import annotations
 
 import hashlib
+import http.client
 import shutil
 import tarfile
 import time
@@ -52,18 +53,44 @@ class Meter:
             self.tick(None, f"{_mb(self.done)} MB · {speed / 1e6:.1f} MB/s")
 
 
-def fetch(url: str, dest: Path, tick=None, sha256: str = "") -> Path:
-    """Download url to dest, optionally checking the SHA-256; reports through tick."""
+def fetch(url: str, dest: Path, tick=None, sha256: str = "", retries: int = 5) -> Path:
+    """Download url to dest, optionally checking the SHA-256; reports through tick.
+
+    A connection that ends before Content-Length is reached is picked up again where it stopped
+    (HTTP Range), up to `retries` times; a download that stays short is an error, never a silently
+    cut file."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     h = hashlib.sha256()
+    got, total, meter = 0, 0, None
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers=updater.UA), timeout=60) as r, \
-                dest.open("wb") as f:
-            meter = Meter(tick, int(r.headers.get("Content-Length") or 0))
-            while chunk := r.read(1 << 16):
-                h.update(chunk)
-                f.write(chunk)
-                meter.add(len(chunk))
+        with dest.open("wb") as f:
+            for attempt in range(retries + 1):
+                headers = dict(updater.UA)
+                if got:
+                    headers["Range"] = f"bytes={got}-"
+                try:
+                    with urllib.request.urlopen(urllib.request.Request(url, headers=headers),
+                                                timeout=60) as r:
+                        if got and r.status != 206:  # the server ignored Range: start over
+                            f.seek(0)
+                            f.truncate()
+                            h, got = hashlib.sha256(), 0
+                        if not total:
+                            total = int(r.headers.get("Content-Length") or 0)
+                            meter = Meter(tick, total)
+                        while chunk := r.read(1 << 16):
+                            h.update(chunk)
+                            f.write(chunk)
+                            got += len(chunk)
+                            meter.add(len(chunk))
+                except (OSError, http.client.HTTPException):
+                    if attempt == retries:
+                        raise
+                if not total or got >= total:
+                    break
+                time.sleep(min(2 * (attempt + 1), 10))
+        if total and got < total:
+            raise ArchiveError(f"download of {dest.name} stopped at {got} of {total} bytes")
     except BaseException:  # also a cancelled download: tick() raises then
         dest.unlink(missing_ok=True)
         raise
