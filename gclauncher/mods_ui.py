@@ -10,7 +10,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QRect, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QCursor, QFont, QFontMetrics, QIcon, QPainter, QPainterPath, QPixmap
 from PySide6.QtWidgets import (
-    QButtonGroup, QCheckBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
+    QButtonGroup, QCheckBox, QComboBox, QCompleter, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
     QListView, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton, QStackedWidget,
     QStyle, QStyledItemDelegate, QToolButton, QVBoxLayout, QWidget,
 )
@@ -27,15 +27,11 @@ SORT_NAMES = {
     "downloaded": N_("Most downloaded"),
     "viewed": N_("Most viewed"),
 }
-PERIOD_NAMES = {
-    "today": N_("Today"), "week": N_("This week"), "month": N_("This month"), "alltime": N_("All time"),
-}
 THUMB = QSize(220, 124)  # smallest tile picture; tiles grow to fill the width
 PICTURE = QSize(400, 225)  # pictures are kept at this size, so bigger tiles stay sharp
-BIG = QSize(640, 360)  # pictures of the best-of cards and the detail view
+BIG = QSize(640, 360)  # pictures of the detail view
 ROW_THUMB = QSize(128, 72)  # pictures in the Installed list
 CARD_TEXT = 62  # height of the text under a tile picture
-FEATURED_H = 150
 
 
 def ago(ts: int, now: float | None = None) -> str:
@@ -273,75 +269,6 @@ class InstalledDelegate(QStyledItemDelegate):
         return index.data(Qt.SizeHintRole) or QSize(THUMB.width(), THUMB.height() + CARD_TEXT)
 
 
-class FeaturedCard(QWidget):
-    """A big best-of tile: the picture with name, author and likes over a dark fade."""
-
-    clicked = Signal(object)
-
-    def __init__(self, accent: str, parent=None):
-        super().__init__(parent)
-        self.accent = QColor(accent)
-        self.mod: mods.OnlineMod | None = None
-        self.pm: QPixmap | None = None
-        self.setCursor(Qt.PointingHandCursor)
-        self.setMinimumHeight(FEATURED_H)
-        self.setAttribute(Qt.WA_Hover)
-
-    def show_mod(self, m: mods.OnlineMod | None):
-        self.mod, self.pm = m, None
-        self.setVisible(m is not None)
-        self.setToolTip(f"{m.name}\n{tr('by {name}').format(name=m.author)}" if m else "")
-        self.update()
-
-    def set_picture(self, pm: QPixmap | None):
-        self.pm = pm
-        self.update()
-
-    def mousePressEvent(self, e):  # noqa: N802
-        if self.mod and e.button() == Qt.LeftButton:
-            self.clicked.emit(self.mod)
-
-    def paintEvent(self, _e):  # noqa: N802
-        if not self.mod:
-            return
-        p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
-        p.setRenderHint(QPainter.SmoothPixmapTransform)
-        r = self.rect().adjusted(1, 1, -1, -1)
-        path = QPainterPath()
-        path.addRoundedRect(QRectF(r), 14, 14)
-        p.setClipPath(path)
-        _cover(p, self.pm, r)
-        fade = QRect(r.x(), r.bottom() - 70, r.width(), 70)
-        from PySide6.QtGui import QLinearGradient
-        g = QLinearGradient(0, fade.top(), 0, fade.bottom())
-        g.setColorAt(0, QColor(6, 8, 22, 0))
-        g.setColorAt(1, QColor(6, 8, 22, 235))
-        p.fillRect(fade, g)
-        p.setClipping(False)
-        if self.mod.period:
-            _badge(p, r.x() + 10, r.y() + 10, tr(PERIOD_NAMES.get(self.mod.period, self.mod.period)),
-                   bg=QColor(self.accent), fg=QColor(accent_colors(self.accent.name())[3]))
-        if self.mod.mature:
-            _badge(p, r.right() - 44, r.y() + 10, "18+", bg=QColor(214, 64, 82, 230), fg=QColor("#ffffff"))
-        f = QFont(self.font())
-        f.setBold(True)
-        f.setPointSizeF(f.pointSizeF() + 1.5)
-        p.setFont(f)
-        p.setPen(QColor("#ffffff"))
-        line = QRect(r.x() + 14, r.bottom() - 46, r.width() - 28, 22)
-        p.drawText(line, Qt.AlignLeft | Qt.AlignVCenter, QFontMetrics(f).elidedText(self.mod.name, Qt.ElideRight, line.width()))
-        f2 = QFont(self.font())
-        p.setFont(f2)
-        p.setPen(QColor(INK))
-        sub = "  ·  ".join(x for x in (self.mod.author, tr(self.mod.category), f"♥ {_short(self.mod.likes)}") if x)
-        p.drawText(QRect(line.x(), line.bottom(), line.width(), 20), Qt.AlignLeft | Qt.AlignVCenter,
-                   QFontMetrics(f2).elidedText(sub, Qt.ElideRight, line.width()))
-        if self.underMouse():
-            p.setPen(self.accent)
-            p.drawPath(path)
-
-
 def _picture(data: bytes, size: QSize) -> QPixmap | None:
     """The picture cut to size's 16:9 shape, centred."""
     pm = QPixmap()
@@ -547,7 +474,7 @@ class ModsDialog(QDialog):
         self.more = False
         self.online: list[mods.OnlineMod] = []
         self.sections: list[mods.Category] = []
-        self.best: dict[str, list[mods.OnlineMod]] = {}
+        self.chars: dict[int, list[mods.Category]] = {}  # characters by Skins section id
         self.icons: dict[str, QPixmap] = {}  # section icons by URL
         self.accent = accent_colors(cfg.get("accent"))[0]
         self._query = 0  # bumps with every list request; older answers are dropped
@@ -637,7 +564,6 @@ class ModsDialog(QDialog):
         self._loader_changed()
         self._show_loader(not self._loader_ok())
         self.load_sections()
-        self.load_best()
         self.load_page(1)
 
     # -- layout ------------------------------------------------------------------------------
@@ -654,7 +580,7 @@ class ModsDialog(QDialog):
         self.section_list.setItemDelegate(SectionDelegate(self.section_list, self.accent, self.icons))
         self.section_list.setFixedWidth(200)
         self.section_list.setMouseTracking(True)
-        self.section_list.currentRowChanged.connect(lambda _r: self.load_page(1))
+        self.section_list.currentRowChanged.connect(lambda _r: self._section_changed())
         side.addWidget(self.section_list, 1)
         self.mature = QCheckBox(tr("Show mature mods"))
         self.mature.setToolTip(tr("Mods that GameBanana marks as mature (nudity, sexual themes, …)"))
@@ -677,6 +603,20 @@ class ModsDialog(QDialog):
             row.addWidget(b)
         self.sort.idClicked.connect(lambda _i: self.load_page(1))
         row.addStretch()
+        # Skins only: one character (or weapons, NPCs), searchable by typing.
+        self.char = QComboBox(objectName="charpick")
+        self.char.setEditable(True)
+        self.char.setInsertPolicy(QComboBox.NoInsert)
+        self.char.setMinimumWidth(200)
+        self.char.setMaxVisibleItems(18)
+        self.char.lineEdit().setPlaceholderText(tr("All characters"))
+        comp = self.char.completer()
+        comp.setFilterMode(Qt.MatchContains)
+        comp.setCompletionMode(QCompleter.PopupCompletion)
+        self.char.activated.connect(lambda _i: self.load_page(1))
+        self.char.lineEdit().editingFinished.connect(self._char_typed)
+        self.char.hide()
+        row.addWidget(self.char)
         self.search = QLineEdit()
         self.search.setPlaceholderText(tr("Search GameBanana…"))
         self.search.setClearButtonEnabled(True)
@@ -685,38 +625,6 @@ class ModsDialog(QDialog):
         self.search.textChanged.connect(lambda t: t or self.load_page(1))
         row.addWidget(self.search)
         main.addLayout(row)
-
-        # Best of today / this week / ...
-        self.best_box = QWidget()
-        bb = QVBoxLayout(self.best_box)
-        bb.setContentsMargins(0, 0, 0, 0)
-        bb.setSpacing(6)
-        head = QHBoxLayout()
-        head.addWidget(QLabel(tr("Best of"), objectName="section"))
-        self.period = QButtonGroup(self)
-        for i, (key, name) in enumerate(PERIOD_NAMES.items()):
-            b = QPushButton(tr(name), objectName="chip")
-            b.setCheckable(True)
-            b.setCursor(Qt.PointingHandCursor)
-            b.setProperty("key", key)
-            b.setChecked(key == "week")
-            self.period.addButton(b, i)
-            head.addWidget(b)
-        self.period.idClicked.connect(lambda _i: self._show_best())
-        head.addStretch()
-        bb.addLayout(head)
-        cards = QHBoxLayout()
-        cards.setSpacing(12)
-        self.best_cards = []
-        for _ in range(3):
-            c = FeaturedCard(self.accent)
-            c.clicked.connect(self._show_detail)
-            c.hide()
-            cards.addWidget(c, 1)
-            self.best_cards.append(c)
-        bb.addLayout(cards)
-        self.best_box.hide()
-        main.addWidget(self.best_box)
 
         self.grid = ModGrid(objectName="modgrid")
         self.grid.setItemDelegate(CardDelegate(self.grid, self.accent, self.icons))
@@ -899,8 +807,53 @@ class ModsDialog(QDialog):
     def _mature_changed(self, on: bool):
         self.cfg.set("mods_mature", "1" if on else "0")
         self.cfg.save()
-        self.load_best()
         self.load_page(1)
+
+    def _section_changed(self):
+        cat = self._section()
+        skins = cat is not None and cat.name == "Skins"
+        self.char.setVisible(skins)
+        self.char.blockSignals(True)
+        self.char.clear()
+        self.char.blockSignals(False)
+        if skins:
+            self._load_characters(cat.id)
+        self.load_page(1)
+
+    def _load_characters(self, skins: int):
+        def show(found):
+            self.chars[skins] = found
+            cat = self._section()
+            if not cat or cat.id != skins:
+                return
+            self.char.blockSignals(True)
+            self.char.clear()
+            self.char.addItem(tr("All characters"), None)
+            for c in found:
+                self.char.addItem(f"{tr(c.name)}  ({_short(c.count)})", c)
+            self.char.setCurrentIndex(0)
+            self.char.blockSignals(False)
+        if skins in self.chars:
+            show(self.chars[skins])
+        else:
+            run_bg(lambda: mods.characters(skins), show, lambda _m: None, owner=self)
+
+    def _char_typed(self):
+        """Typed text picks the first character whose name contains it; empty text means all."""
+        text = self.char.currentText().strip().lower()
+        index = 0
+        if text and text != tr("All characters").lower():
+            index = next((i for i in range(1, self.char.count()) if text in self.char.itemText(i).lower()), -1)
+            if index < 0:
+                return
+        if index != self.char.currentIndex():
+            self.char.setCurrentIndex(index)
+            self.load_page(1)
+
+    def _character(self) -> mods.Category | None:
+        if not self.char.isVisible() or self.char.currentIndex() <= 0:
+            return None
+        return self.char.currentData()
 
     def _section(self) -> mods.Category | None:
         it = self.section_list.currentItem()
@@ -933,36 +886,6 @@ class ModsDialog(QDialog):
                 self._fetch_icon(cat.icon)
         run_bg(mods.categories, show, lambda _m: None, owner=self)
 
-    def load_best(self):
-        mature = self.mature.isChecked()
-
-        def show(best):
-            self.best = best
-            self._show_best()
-        run_bg(lambda: mods.top(mature), show, lambda _m: None, owner=self)
-
-    def _show_best(self):
-        b = self.period.checkedButton()
-        key = b.property("key") if b else "week"
-        # Fill up to three tiles from the chosen period and then the longer ones.
-        order = mods.PERIODS[mods.PERIODS.index(key):] if key in mods.PERIODS else mods.PERIODS
-        picked: list[mods.OnlineMod] = []
-        for period in order:
-            for m in self.best.get(period, []):
-                if len(picked) < 3 and all(m.id != x.id for x in picked):
-                    picked.append(m)
-        for card, m in zip(self.best_cards, picked + [None] * 3):
-            card.show_mod(m)
-            if m and m.image:
-                run_bg(lambda u=m.image: mods.fetch_image(u),
-                       lambda data, c=card, mod=m: c.mod is mod and c.set_picture(_picture(data, BIG)),
-                       lambda _m: None, owner=self)
-        self._best_visible()
-
-    def _best_visible(self):
-        self.best_box.setVisible(bool(self.best) and self.page == 1 and not self.search.text().strip()
-                                 and self._section() is None)
-
     def load_page(self, page: int):
         page = max(1, page)
         self._query += 1
@@ -974,7 +897,9 @@ class ModsDialog(QDialog):
         sort = b.property("key") if b else "newest"
         search, mature = self.search.text(), self.mature.isChecked()
         cat = self._section()
-        cat_id, cat_name = (cat.id, cat.name) if cat else (0, "")
+        cat_id = cat.id if cat else 0
+        sub = self._character()
+        sub_id = sub.id if sub else 0
 
         def show(result):
             if query != self._query:
@@ -985,7 +910,8 @@ class ModsDialog(QDialog):
             for m in found:
                 it = QListWidgetItem()
                 it.setData(Qt.UserRole, m)
-                it.setToolTip(f"{m.name}\n{tr(m.category)}\n{tr('by {name}').format(name=m.author)}")
+                section = tr(m.category) + (f" › {m.subcategory}" if m.subcategory else "")
+                it.setToolTip(f"{m.name}\n{section}\n{tr('by {name}').format(name=m.author)}")
                 self.grid.addItem(it)
                 self._fetch_icon(m.category_icon)
             self.grid.fit()
@@ -997,14 +923,14 @@ class ModsDialog(QDialog):
             if hidden:
                 state = (state + "  " if state else "") + tr("{n} mature mods hidden.").format(n=hidden)
             self.list_state.setText(state)
-            self._best_visible()
             self._load_thumbs(query, found)
 
         def fail(msg):
             if query == self._query:
                 self.list_state.setText(tr("GameBanana could not be reached: {msg}").format(msg=msg))
                 self.prev_btn.setEnabled(self.page > 1)
-        run_bg(lambda: mods.browse(page, sort, search, mature, cat_id, cat_name), show, fail, owner=self)
+        run_bg(lambda: mods.browse(page, sort, search, mature, cat_id, sub_id),
+               show, fail, owner=self)
 
     def _load_thumbs(self, query: int, found: list[mods.OnlineMod]):
         # One worker after another, so pictures come in at the pace mods.IMAGE_GAP allows.
@@ -1032,7 +958,8 @@ class ModsDialog(QDialog):
         self.d_name.setText(m.name)
         lines = [tr("by {name}").format(name=html.escape(m.author))]
         if m.category:
-            lines.append(html.escape(tr(m.category)))
+            section = tr(m.category) + (f" › {m.subcategory}" if m.subcategory else "")
+            lines.append(html.escape(section))
         if m.added:
             lines.append(tr("Added {when}").format(when=ago(m.added)))
         if m.updated and m.updated != m.added:

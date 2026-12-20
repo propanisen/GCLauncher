@@ -485,10 +485,6 @@
  "⬇ installing {name}{percent}": "⬇ กำลังติดตั้ง {name}{percent}",
  "New": "ใหม่",
  "Updated": "อัปเดตล่าสุด",
- "Today": "วันนี้",
- "This week": "สัปดาห์นี้",
- "This month": "เดือนนี้",
- "All time": "ตลอดกาล",
  "{n} min ago": "{n} นาทีที่แล้ว",
  "{n} h ago": "{n} ชั่วโมงที่แล้ว",
  "{n} d ago": "{n} วันที่แล้ว",
@@ -499,7 +495,6 @@
  "Mod loader settings": "การตั้งค่าตัวโหลดม็อด",
  "Mod loader": "ตัวโหลดม็อด",
  "Sections": "หมวดหมู่",
- "Best of": "ยอดนิยม",
  "Added {when}": "เพิ่มเมื่อ {when}",
  "Updated {when}": "อัปเดตเมื่อ {when}",
  "Marked as mature on GameBanana": "ถูกระบุว่าเป็นเนื้อหาสำหรับผู้ใหญ่บน GameBanana",
@@ -514,5 +509,6 @@
  "{n} mods, {on} on": "{n} ม็อด, เปิดอยู่ {on}",
  "Turn off": "ปิด",
  "Turn on": "เปิด",
- "1 mod, {on} on": "1 ม็อด, เปิดอยู่ {on}"
+ "1 mod, {on} on": "1 ม็อด, เปิดอยู่ {on}",
+ "All characters": "ตัวละครทั้งหมด"
 }

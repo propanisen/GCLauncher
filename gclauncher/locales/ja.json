@@ -488,10 +488,6 @@
  "⬇ installing {name}{percent}": "⬇ {name} をインストール中{percent}",
  "New": "新着",
  "Updated": "更新順",
- "Today": "今日",
- "This week": "今週",
- "This month": "今月",
- "All time": "すべての期間",
  "{n} min ago": "{n} 分前",
  "{n} h ago": "{n} 時間前",
  "{n} d ago": "{n} 日前",
@@ -502,7 +498,6 @@
  "Mod loader settings": "MOD ローダーの設定",
  "Mod loader": "MOD ローダー",
  "Sections": "カテゴリ",
- "Best of": "人気",
  "Added {when}": "追加: {when}",
  "Updated {when}": "更新: {when}",
  "Marked as mature on GameBanana": "GameBanana で成人向けに指定",
@@ -517,5 +512,6 @@
  "{n} mods, {on} on": "{n} 個の MOD、{on} 個が有効",
  "Turn off": "オフにする",
  "Turn on": "オンにする",
- "1 mod, {on} on": "1 個の MOD、{on} 個が有効"
+ "1 mod, {on} on": "1 個の MOD、{on} 個が有効",
+ "All characters": "すべてのキャラクター"
 }

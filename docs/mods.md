@@ -39,14 +39,14 @@ up to three levels below (XXMI keeps this game's copy in its `GIMI` subfolder) a
   - **Sections** on the left (Skins, Other/Misc, UI, Objects, …) with the number of mods in each;
     *All mods* shows every section.
   - **New**, **Updated**, **Most liked**, **Most downloaded** and **Most viewed** at the top, and a
-    search. A search covers all sections on GameBanana's side; with a section chosen, only its
-    results are shown.
-  - **Best of** — GameBanana's best mods of today, this week, this month or all time, as three
-    big tiles (filled up from the longer periods when a period has fewer). Shown on the first page
-    without a search or section.
+    search. With *All mods* the search uses GameBanana's full search; with a section or character
+    chosen, it finds the mods there whose name contains the text.
+  - With **Skins** chosen, a character list next to the search: pick a character (type part of
+    the name to jump to it) to see only that character's skins; weapons and NPCs follow at the
+    end of the list. *All characters* shows every skin again.
   - Each tile shows the picture, the section, the name, the author, how long ago it was updated,
-    likes and views. Clicking a tile opens its details on the right: a bigger picture, when it
-    was added and updated, **Install** and **Open on GameBanana**.
+    likes and views. Clicking a tile opens its details on the right: a bigger picture, the section
+    and character, when it was added and updated, **Install** and **Open on GameBanana**.
 
   **Install** (or a double-click) downloads the mod's archive and unpacks it into its
   own folder under `Mods`; with several files it asks which one. A file with a program (`.exe`)

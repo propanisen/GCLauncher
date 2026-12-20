@@ -486,10 +486,6 @@
  "⬇ installing {name}{percent}": "⬇ {name} yükleniyor{percent}",
  "New": "Yeni",
  "Updated": "Güncellenen",
- "Today": "Bugün",
- "This week": "Bu hafta",
- "This month": "Bu ay",
- "All time": "Tüm zamanlar",
  "{n} min ago": "{n} dk önce",
  "{n} h ago": "{n} sa önce",
  "{n} d ago": "{n} gün önce",
@@ -500,7 +496,6 @@
  "Mod loader settings": "Mod yükleyici ayarları",
  "Mod loader": "Mod yükleyici",
  "Sections": "Bölümler",
- "Best of": "En iyiler",
  "Added {when}": "Eklendi: {when}",
  "Updated {when}": "Güncellendi: {when}",
  "Marked as mature on GameBanana": "GameBanana’da yetişkin içerik olarak işaretli",
@@ -515,5 +510,6 @@
  "{n} mods, {on} on": "{n} mod, {on} etkin",
  "Turn off": "Kapat",
  "Turn on": "Aç",
- "1 mod, {on} on": "1 mod, {on} etkin"
+ "1 mod, {on} on": "1 mod, {on} etkin",
+ "All characters": "Tüm karakterler"
 }

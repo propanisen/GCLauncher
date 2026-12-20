@@ -478,10 +478,6 @@
  "⬇ installing {name}{percent}": "⬇ đang cài {name}{percent}",
  "New": "Mới",
  "Updated": "Mới cập nhật",
- "Today": "Hôm nay",
- "This week": "Tuần này",
- "This month": "Tháng này",
- "All time": "Mọi lúc",
  "{n} min ago": "{n} phút trước",
  "{n} h ago": "{n} giờ trước",
  "{n} d ago": "{n} ngày trước",
@@ -492,7 +488,6 @@
  "Mod loader settings": "Cài đặt trình tải mod",
  "Mod loader": "Trình tải mod",
  "Sections": "Danh mục",
- "Best of": "Nổi bật",
  "Added {when}": "Đã thêm {when}",
  "Updated {when}": "Đã cập nhật {when}",
  "Marked as mature on GameBanana": "Được đánh dấu là nội dung người lớn trên GameBanana",
@@ -507,5 +502,6 @@
  "{n} mods, {on} on": "{n} mod, {on} đang bật",
  "Turn off": "Tắt",
  "Turn on": "Bật",
- "1 mod, {on} on": "1 mod, {on} đang bật"
+ "1 mod, {on} on": "1 mod, {on} đang bật",
+ "All characters": "Tất cả nhân vật"
 }

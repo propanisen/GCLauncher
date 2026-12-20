@@ -488,10 +488,6 @@
  "⬇ installing {name}{percent}": "⬇ 正在安裝 {name}{percent}",
  "New": "最新",
  "Updated": "最近更新",
- "Today": "今天",
- "This week": "本週",
- "This month": "本月",
- "All time": "全部時間",
  "{n} min ago": "{n} 分鐘前",
  "{n} h ago": "{n} 小時前",
  "{n} d ago": "{n} 天前",
@@ -502,7 +498,6 @@
  "Mod loader settings": "模組載入器設定",
  "Mod loader": "模組載入器",
  "Sections": "分類",
- "Best of": "熱門",
  "Added {when}": "上傳於 {when}",
  "Updated {when}": "更新於 {when}",
  "Marked as mature on GameBanana": "在 GameBanana 上被標記為成人內容",
@@ -517,5 +512,6 @@
  "{n} mods, {on} on": "{n} 個模組，{on} 個已啟用",
  "Turn off": "關閉",
  "Turn on": "啟用",
- "1 mod, {on} on": "1 個模組，{on} 個已啟用"
+ "1 mod, {on} on": "1 個模組，{on} 個已啟用",
+ "All characters": "全部角色"
 }

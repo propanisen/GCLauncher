@@ -461,10 +461,6 @@
  "⬇ installing {name}{percent}": "⬇ memasang {name}{percent}",
  "New": "Terbaru",
  "Updated": "Baru diperbarui",
- "Today": "Hari ini",
- "This week": "Minggu ini",
- "This month": "Bulan ini",
- "All time": "Sepanjang waktu",
  "{n} min ago": "{n} mnt lalu",
  "{n} h ago": "{n} jam lalu",
  "{n} d ago": "{n} hr lalu",
@@ -475,7 +471,6 @@
  "Mod loader settings": "Pengaturan pemuat mod",
  "Mod loader": "Pemuat mod",
  "Sections": "Kategori",
- "Best of": "Terbaik",
  "Added {when}": "Ditambahkan {when}",
  "Updated {when}": "Diperbarui {when}",
  "Marked as mature on GameBanana": "Ditandai sebagai konten dewasa di GameBanana",
@@ -490,5 +485,6 @@
  "{n} mods, {on} on": "{n} mod, {on} aktif",
  "Turn off": "Matikan",
  "Turn on": "Aktifkan",
- "1 mod, {on} on": "1 mod, {on} aktif"
+ "1 mod, {on} on": "1 mod, {on} aktif",
+ "All characters": "Semua karakter"
 }

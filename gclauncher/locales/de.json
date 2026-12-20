@@ -468,10 +468,6 @@
  "⬇ installing {name}{percent}": "⬇ {name} wird installiert{percent}",
  "New": "Neu",
  "Updated": "Aktualisiert",
- "Today": "Heute",
- "This week": "Diese Woche",
- "This month": "Dieser Monat",
- "All time": "Allzeit",
  "{n} min ago": "vor {n} Min.",
  "{n} h ago": "vor {n} Std.",
  "{n} d ago": "vor {n} T.",
@@ -482,7 +478,6 @@
  "Mod loader settings": "Einstellungen des Mod-Loaders",
  "Mod loader": "Mod-Loader",
  "Sections": "Bereiche",
- "Best of": "Beliebt",
  "Added {when}": "Hochgeladen {when}",
  "Updated {when}": "Aktualisiert {when}",
  "Marked as mature on GameBanana": "Auf GameBanana als nicht jugendfrei markiert",
@@ -497,5 +492,6 @@
  "{n} mods, {on} on": "{n} Mods, {on} aktiv",
  "Turn off": "Ausschalten",
  "Turn on": "Einschalten",
- "1 mod, {on} on": "1 Mod, {on} aktiv"
+ "1 mod, {on} on": "1 Mod, {on} aktiv",
+ "All characters": "Alle Charaktere"
 }

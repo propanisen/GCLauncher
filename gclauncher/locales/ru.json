@@ -486,10 +486,6 @@
  "⬇ installing {name}{percent}": "⬇ установка {name}{percent}",
  "New": "Новые",
  "Updated": "Обновлённые",
- "Today": "Сегодня",
- "This week": "За неделю",
- "This month": "За месяц",
- "All time": "За всё время",
  "{n} min ago": "{n} мин назад",
  "{n} h ago": "{n} ч назад",
  "{n} d ago": "{n} дн. назад",
@@ -500,7 +496,6 @@
  "Mod loader settings": "Настройки загрузчика модов",
  "Mod loader": "Загрузчик модов",
  "Sections": "Разделы",
- "Best of": "Лучшее",
  "Added {when}": "Добавлен {when}",
  "Updated {when}": "Обновлён {when}",
  "Marked as mature on GameBanana": "Отмечен на GameBanana как контент для взрослых",
@@ -515,5 +510,6 @@
  "{n} mods, {on} on": "Модов: {n}, включено: {on}",
  "Turn off": "Выключить",
  "Turn on": "Включить",
- "1 mod, {on} on": "Модов: 1, включено: {on}"
+ "1 mod, {on} on": "Модов: 1, включено: {on}",
+ "All characters": "Все персонажи"
 }

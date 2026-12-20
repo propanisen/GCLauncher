@@ -486,10 +486,6 @@
  "⬇ installing {name}{percent}": "⬇ {name} 설치 중{percent}",
  "New": "최신",
  "Updated": "최근 업데이트",
- "Today": "오늘",
- "This week": "이번 주",
- "This month": "이번 달",
- "All time": "전체 기간",
  "{n} min ago": "{n}분 전",
  "{n} h ago": "{n}시간 전",
  "{n} d ago": "{n}일 전",
@@ -500,7 +496,6 @@
  "Mod loader settings": "모드 로더 설정",
  "Mod loader": "모드 로더",
  "Sections": "카테고리",
- "Best of": "인기",
  "Added {when}": "추가됨: {when}",
  "Updated {when}": "업데이트됨: {when}",
  "Marked as mature on GameBanana": "GameBanana에서 성인용으로 표시됨",
@@ -515,5 +510,6 @@
  "{n} mods, {on} on": "모드 {n}개, {on}개 사용 중",
  "Turn off": "끄기",
  "Turn on": "켜기",
- "1 mod, {on} on": "모드 1개, {on}개 사용 중"
+ "1 mod, {on} on": "모드 1개, {on}개 사용 중",
+ "All characters": "모든 캐릭터"
 }
