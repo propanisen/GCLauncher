@@ -99,6 +99,24 @@ def installed_version() -> str | None:
     return exe.parent.parent.name.rsplit("-", 1)[-1] if exe else None
 
 
+def newer_version() -> str:
+    """A newer 8.0 release than the downloaded one, or "". Never raises."""
+    have = installed_version()
+    if not have:
+        return ""
+    seen = paths.CACHE_DIR / "mongodb-newest.txt"  # the index is several MB: ask once a day
+    try:
+        if seen.is_file() and 0 <= time.time() - seen.stat().st_mtime < 86400:
+            version = seen.read_text(encoding="ascii").strip()
+        else:
+            version = find_release(json.loads(updater._get(INDEX, timeout=30)), target())[0]
+            seen.parent.mkdir(parents=True, exist_ok=True)
+            seen.write_text(version, encoding="ascii")
+    except Exception:  # noqa: BLE001 - offline: nothing to offer
+        return ""
+    return version if updater._ver_tuple(version) > updater._ver_tuple(have) else ""
+
+
 def download(progress=None, tick=None) -> str:
     """Download and unpack MongoDB into HOME; returns the version. Old versions are removed."""
     say = progress or (lambda _m: None)

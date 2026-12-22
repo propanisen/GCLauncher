@@ -9,6 +9,7 @@ Works on Linux and Windows.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import shutil
@@ -16,18 +17,24 @@ import socket
 import subprocess
 import time
 import zipfile
+from dataclasses import dataclass
 from pathlib import Path
 
-from . import archives, java_runtime, mongodb, paths, updater
+from . import archives, java_runtime, mongodb, paths, saves, updater
 from .i18n import tr
 
 SERVER_REPO = "propanisen/Grasscutter"
 RESOURCE_REPO = "https://github.com/propanisen/Grasscutter-Resource.git"
-RESOURCE_ZIP = "https://github.com/propanisen/Grasscutter-Resource/archive/refs/heads/main.zip"
+RESOURCE_ZIP = "https://github.com/propanisen/Grasscutter-Resource/archive/{}.zip"
+# The pack's main branch follows the newest game version. Servers for an older one get the last
+# commit made for it: later ones replace entries with data the older client does not have.
+RESOURCE_COMMITS = {"7.2.0": "01a4b285fa619b2b3d5f434b3f2f03345e881692"}
+_GIT_BRANCH = "gclauncher"  # the launcher's own branch, once it had to leave main
 _ZIP_MARK = ".gclauncher-zip"  # resources/ came from the zip, so the launcher may replace it
 SETUP_GUIDE = f"https://github.com/{SERVER_REPO}/blob/main/docs/setup.md"
 DEFAULT_DIR = paths.DATA_DIR / "server"
-INSTANCES = paths.DATA_DIR / "servers"  # further servers on this PC, sharing DEFAULT_DIR's files
+INSTANCES = paths.DATA_DIR / "servers"  # the servers on this PC: settings, logs (see Instance)
+VERSIONS = paths.DATA_DIR / "versions"  # server files of further game versions
 LOG = paths.STATE_DIR / "local-server.log"  # console output; the server's own log is logs/latest.log
 JAVA_OPTS = ["-Xms2g", "-Xmx6g"]  # the same as the release's start.sh
 DISPATCH_PORT = 8088
@@ -42,7 +49,7 @@ class LocalServerError(RuntimeError):
 def find_jar(folder: Path | None) -> Path | None:
     if not folder or not folder.is_dir():
         return None
-    jars = sorted(folder.glob("grasscutter*.jar"))
+    jars = sorted(folder.glob("grasscutter*.jar"), key=lambda j: (updater._ver_tuple(j.name), j.name))
     return jars[-1] if jars else None
 
 
@@ -79,6 +86,12 @@ def has_resources(folder: Path | None) -> bool:
     return bool(res and res.is_dir() and any(res.iterdir()))
 
 
+def server_name(folder: Path | None) -> str:
+    """The installed server as shown to the user: jar and, if known, release."""
+    jar, tag = find_jar(folder), installed_release(folder)
+    return (jar.name + (f" · {tag}" if tag else "")) if jar else ""
+
+
 def resolve_java(setting: str) -> str:
     """The java to run: the configured one, else a system Java 21+, else the downloaded one."""
     if setting and setting != "java":
@@ -96,7 +109,7 @@ def problems(folder: Path | None, java: str) -> list[str]:
     if not find_jar(folder):
         out.append(tr("no server yet: press “{button}”").format(button=tr("Download server")))
     elif not has_resources(folder):
-        out.append(tr("no resource pack yet: press “{button}”").format(button=tr("Download resources")))
+        out.append(tr("no resource pack yet: press “{button}”").format(button=tr("Download server")))
     major = java_major(java)
     if major is None:
         out.append(tr("no Java 21 yet: press “{button}”").format(button=tr("Download Java")))
@@ -110,18 +123,232 @@ def problems(folder: Path | None, java: str) -> list[str]:
 
 # -- downloads -----------------------------------------------------------------------------------
 
-def latest_release() -> dict:
-    return updater.github_api(f"repos/{SERVER_REPO}/releases/latest")
+# The release's own ServerUpdate scripts use the same two files, so both ways of updating mix.
+_TAG_FILE = Path(".update", "release-tag")   # the installed release, e.g. v7.3.0-8
+_DATA_FILE = Path(".update", "data.sha256")  # data/ as shipped, to tell the user's own changes
 
 
-def download_server(folder: Path, progress=None, tick=None) -> str:
-    """Download the latest server zip, check its SHA-256 and unpack it into `folder`.
+_refs: dict[str, tuple[float, dict[str, str]]] = {}
+
+
+def _git_refs(repo: str) -> dict[str, str]:
+    """Branches and tags of a GitHub repository (ref -> commit), asked the way git does. Unlike
+    api.github.com this has no limit of 60 questions an hour. Kept for ten minutes."""
+    asked, refs = _refs.get(repo, (0.0, {}))
+    if refs and time.monotonic() - asked < updater.GITHUB_MAX_AGE:
+        return refs
+    text = updater._get(f"https://github.com/{repo}.git/info/refs?service=git-upload-pack").decode("utf-8", "replace")
+    refs = {ref: sha for sha, ref in re.findall(r"([0-9a-f]{40}) (refs/[^\s\0]+)", text)}
+    _refs[repo] = (time.monotonic(), refs)
+    return refs
+
+
+def pick_release(game: str | None = None) -> dict:
+    """The newest server release for client version `game` (tags are v<client version>-<N>), or the
+    newest of all when the version is unknown or has no release."""
+    try:
+        rels = [r for r in updater.github_api(f"repos/{SERVER_REPO}/releases?per_page=100")
+                if not r.get("draft") and not r.get("prerelease")]
+    except Exception:  # noqa: BLE001 - e.g. the hourly limit: the tags say the same
+        rels = []
+        for ref in _git_refs(SERVER_REPO):
+            tag = ref.removeprefix("refs/tags/")
+            if re.fullmatch(r"v\d+\.\d+\.\d+-[\d.]+", tag):
+                url = f"https://github.com/{SERVER_REPO}/releases/download/{tag}/"
+                names = (f"grasscutter-{tag[1:]}.zip", "SHA256SUMS")
+                rels.append({"tag_name": tag, "assets": [{"name": n, "browser_download_url": url + n} for n in names]})
+    if not rels:
+        raise LocalServerError("no server release found")
+    fitting = [r for r in rels if game and r.get("tag_name", "").startswith(f"v{game}-")]
+    return max(fitting or rels, key=lambda r: updater._ver_tuple(r.get("tag_name", "")))
+
+
+def installed_release(folder: Path | None) -> str:
+    """The tag of the installed release, or "" if unknown (installed by an older launcher)."""
+    try:
+        return (folder / _TAG_FILE).read_text(encoding="ascii", errors="ignore").strip() if folder else ""
+    except OSError:
+        return ""
+
+
+def server_version(folder: Path | None) -> str:
+    """The client version the installed server is for, e.g. "7.3.0", from the jar's name."""
+    jar = find_jar(folder)
+    m = re.search(r"\d+\.\d+\.\d+", jar.name) if jar else None
+    return m.group() if m else ""
+
+
+def server_update(folder: Path, game: str | None = None) -> str:
+    """The tag of a newer server release for this game version, or "". Never raises."""
+    jar = find_jar(folder)
+    if not jar:
+        return ""
+    try:
+        rel = pick_release(game)
+    except Exception:  # noqa: BLE001 - offline: nothing to offer
+        return ""
+    tag = rel.get("tag_name", "")
+    have = installed_release(folder)
+    if have:
+        return tag if updater._ver_tuple(tag) > updater._ver_tuple(have) else ""
+    # No tag: the jar's name only has the client version. Never offer an older one.
+    new, old = updater._ver_tuple(tag)[:3], updater._ver_tuple(server_version(folder))
+    return tag if new >= old else ""
+
+
+def upgrade_version(folder: Path) -> str:
+    """The newest game version a server exists for if this one is older, e.g. "7.3.0", or "".
+    Never raises."""
+    have = server_version(folder)
+    try:
+        newest = pick_release().get("tag_name", "").lstrip("v").split("-")[0]
+    except Exception:  # noqa: BLE001 - offline: nothing to offer
+        return ""
+    return newest if have and updater._ver_tuple(newest) > updater._ver_tuple(have) else ""
+
+
+def resources_update(folder: Path, version: str = "") -> bool:
+    """True if this is not the resource pack for server `version` (default: the installed one), or
+    GitHub has a newer one. Never raises."""
+    version = version or server_version(folder)
+    res = folder / "resources"
+    git = shutil.which("git")
+    try:
+        if (res / ".git").is_dir():
+            if not git:
+                return False
+            if version in RESOURCE_COMMITS:
+                return _git_out(git, res, "rev-parse", "HEAD") != RESOURCE_COMMITS[version]
+            head = _resources_head()
+            # Present (also below local commits) = nothing to get.
+            return subprocess.run([git, "-C", str(res), "merge-base", "--is-ancestor", head, "HEAD"],
+                                  capture_output=True, timeout=15, **mongodb._quiet()).returncode != 0
+        mark = res / _ZIP_MARK
+        return mark.is_file() and mark.read_text(encoding="ascii").strip() != _resources_head(version)
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _git_out(git: str, res: Path, *args: str) -> str:
+    return subprocess.run([git, "-C", str(res), *args], capture_output=True, text=True, timeout=15,
+                          **mongodb._quiet()).stdout.strip()
+
+
+def _resources_head(version: str = "") -> str:
+    """The resource pack commit that belongs to a server for `version`."""
+    if version in RESOURCE_COMMITS:
+        return RESOURCE_COMMITS[version]
+    return _git_refs("propanisen/Grasscutter-Resource")["refs/heads/main"]
+
+
+def resources_date(folder: Path, version: str | None = None) -> str:
+    """The date (2026-12-20) of the installed resource pack or, with `version` (may be ""), of the
+    newest one for such a server. "" if unknown; never raises."""
+    res = folder / "resources"
+    try:
+        if version is not None:
+            sha = _resources_head(version)
+        elif (res / ".git").is_dir():
+            return _git_out(shutil.which("git") or "git", res, "log", "-1", "--format=%cs")
+        else:
+            sha = (res / _ZIP_MARK).read_text(encoding="ascii").strip()
+        if not sha:
+            return ""
+        rel = updater.github_api(f"repos/propanisen/Grasscutter-Resource/commits/{sha}", max_age=86400)
+        return rel["commit"]["committer"]["date"][:10]
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def changed_data(folder: Path) -> int:
+    """How many files in data/ the user changed since the last update (0 if not known yet)."""
+    count = 0
+    try:
+        for line in (folder / _DATA_FILE).read_text(encoding="utf-8").splitlines():
+            file = folder / "data" / line[66:].replace("\\", "/")
+            count += file.is_file() and _sha256(file) != line[:64].lower()
+    except OSError:
+        pass
+    return count
+
+
+def _check_stopped() -> None:
+    if (_active and _active.running()) or port_open("127.0.0.1", DISPATCH_PORT):
+        raise LocalServerError(tr("Stop the local server first, then update."))
+
+
+def _sha256(file: Path) -> str:
+    h = hashlib.sha256()
+    with file.open("rb") as f:
+        while chunk := f.read(1 << 20):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _install_release(new: Path, folder: Path, tag: str) -> None:
+    """Put the unpacked release `new` into `folder`, the way ServerUpdate.sh does: replaced files
+    go to backups/, files in data/ the user changed stay (the new one is saved as <name>.new)."""
+    backup = folder / "backups" / f"{time.strftime('%Y-%m-%d_%H%M%S')}-before-{tag}"
+
+    def keep(file: Path, rel: Path):
+        (backup / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(file, backup / rel)
+
+    shipped = {}
+    try:
+        for line in (folder / _DATA_FILE).read_text(encoding="utf-8").splitlines():
+            shipped[line[66:].replace("\\", "/")] = line[:64].lower()
+    except OSError:
+        pass
+    # data/ first: the jar and the tag come last, so an update that breaks off is offered again.
+    manifest = []
+    for src in sorted(p for p in (new / "data").rglob("*") if p.is_file()):
+        rel = src.relative_to(new / "data")
+        dest, want = folder / "data" / rel, _sha256(src)
+        manifest.append(f"{want}  {rel.as_posix()}\n")
+        if dest.is_file():
+            have = _sha256(dest)
+            if have == want:
+                continue
+            if shipped.get(rel.as_posix(), have) != have:
+                shutil.copy2(src, dest.with_name(dest.name + ".new"))
+                continue
+            keep(dest, "data" / rel)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dest)
+    old_jars = list(folder.glob("grasscutter-*.jar"))
+    for src in (p for p in new.iterdir() if p.is_file()):
+        dest = folder / src.name
+        if dest.is_file() and _sha256(dest) != _sha256(src):
+            keep(dest, Path(src.name))
+        part = folder / (src.name + ".part")
+        shutil.copy2(src, part)
+        part.replace(dest)
+    for jar in old_jars:
+        if not (new / jar.name).exists():
+            keep(jar, Path(jar.name))
+            jar.unlink()
+    (folder / ".update").mkdir(exist_ok=True)
+    (folder / _DATA_FILE).write_text("".join(manifest), encoding="utf-8", newline="\n")
+    (folder / _TAG_FILE).write_text(tag + "\n", encoding="ascii", newline="\n")
+
+
+def download_server(folder: Path, progress=None, tick=None, game: str | None = None) -> str:
+    """Download the newest server zip for client version `game`, check its SHA-256 and install or
+    update the server in `folder`.
 
     Files the server writes itself (config.json, resources/, logs) are not in the zip and stay.
     Returns the release tag.
     """
     say = progress or (lambda _m: None)
-    rel = latest_release()
+    if find_jar(folder):
+        _check_stopped()
+    rel = pick_release(game)
+    tag = rel.get("tag_name", "")
+    if updater._ver_tuple(installed_release(folder) or server_version(folder) or "0")[:3] > updater._ver_tuple(tag)[:3]:
+        # An older server cannot be trusted with accounts a newer one has written.
+        raise LocalServerError(tr("⚠ The game is version {game}, this server is for {server}.")
+                               .format(game=game or "?", server=server_version(folder)))
     assets = {a["name"]: a["browser_download_url"] for a in rel.get("assets", [])}
     zip_name = next((n for n in assets if n.startswith("grasscutter-") and n.endswith(".zip")), None)
     if not zip_name or "SHA256SUMS" not in assets:
@@ -141,22 +368,38 @@ def download_server(folder: Path, progress=None, tick=None) -> str:
     say("Unpacking the server…")
     if tick:
         tick(None, "Unpacking…")
-    _unzip_stripped(tmp, folder)  # the zip's top folder is grasscutter-<version>-N/
+    staging = folder / ".update" / "new"
+    shutil.rmtree(staging, ignore_errors=True)
+    try:
+        _unzip_stripped(tmp, staging)  # the zip's top folder is grasscutter-<version>-N/
+        if not find_jar(staging):
+            raise LocalServerError(f"{zip_name} has no server jar")
+        if find_jar(folder):
+            _check_stopped()  # it may have been started during the download
+        _install_release(staging, folder, tag)
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
     for script in folder.glob("*.sh"):
         script.chmod(0o755)
     tmp.unlink(missing_ok=True)
-    return rel.get("tag_name", "")
+    return tag
 
 
 def download_resources(folder: Path, progress=None, tick=None) -> None:
-    """Get the resource pack into folder/resources: with git when installed (updates are small),
+    """Get the resource pack for the installed server into folder/resources: with git when installed (updates are small),
     else as a zip from GitHub (Windows usually has no git)."""
     say = progress or (lambda _m: None)
     res = folder / "resources"
     git = shutil.which("git")
+    if has_resources(folder):
+        _check_stopped()
+    pinned = RESOURCE_COMMITS.get(server_version(folder))
     if (res / ".git").is_dir() and git:
         say("Updating the resource pack…")
-        _run_git([git, "-C", str(res), "pull", "--ff-only", "--progress"], tick)
+        if pinned or _git_out(git, res, "branch", "--show-current") == _GIT_BRANCH:
+            _git_switch(git, res, pinned or "main", tick)
+        else:
+            _run_git([git, "-C", str(res), "pull", "--ff-only", "--progress"], tick)
         return
     if res.exists() and any(res.iterdir()) and not (res / _ZIP_MARK).exists():
         raise LocalServerError(f"{res} already has files the launcher did not put there; "
@@ -165,19 +408,28 @@ def download_resources(folder: Path, progress=None, tick=None) -> None:
     if git:
         say("Downloading the resource pack (about 500 MB, 3 GB on disk)…")
         shutil.rmtree(res, ignore_errors=True)
+        if pinned:
+            _run_git([git, "init", "-q", str(res)])
+            _run_git([git, "-C", str(res), "remote", "add", "origin", RESOURCE_REPO])
+            _git_switch(git, res, pinned, tick)
+            return
         _run_git([git, "clone", "--depth", "1", "--progress", RESOURCE_REPO, str(res)], tick)
         return
     say("Downloading the resource pack (about 500 MB, 3 GB on disk)…")
     paths.CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    try:
+        head = _resources_head(server_version(folder))
+    except Exception:  # noqa: BLE001 - only the note for later is missing
+        head = ""
     tmp = paths.CACHE_DIR / "Grasscutter-Resource.zip"
-    archives.fetch(RESOURCE_ZIP, tmp, tick)
+    archives.fetch(RESOURCE_ZIP.format(head or "main"), tmp, tick)
     say("Unpacking the resource pack…")
     if tick:
         tick(None, "Unpacking…")
     staging = folder / "resources.new"
     shutil.rmtree(staging, ignore_errors=True)
     _unzip_stripped(tmp, staging)
-    (staging / _ZIP_MARK).touch()
+    (staging / _ZIP_MARK).write_text(head, encoding="ascii")
     tmp.unlink(missing_ok=True)
     shutil.rmtree(res, ignore_errors=True)
     staging.rename(res)
@@ -198,6 +450,13 @@ def git_progress(line: str) -> tuple[float, str] | None:
     pct = int(m.group(2))
     extra = (m.group(3) or "").replace("done.", "").replace("|", "·").strip(" ,")
     return start + span * pct / 100, f"{label} {pct}%" + (f" · {extra}" if extra else "")
+
+
+def _git_switch(git: str, res: Path, ref: str, tick=None) -> None:
+    """Put the clone on `ref` (a commit or "main") in the launcher's own branch. Other branches
+    stay, and git refuses when files changed by the user would be overwritten."""
+    _run_git([git, "-C", str(res), "fetch", "--depth", "1", "--progress", "origin", ref], tick)
+    _run_git([git, "-C", str(res), "checkout", "--progress", "-B", _GIT_BRANCH, "FETCH_HEAD"], tick)
 
 
 def _run_git(cmd: list[str], tick=None) -> None:
@@ -293,17 +552,57 @@ def apply_android(folder: Path, mirror: str) -> str:
 
 
 # -- several servers on this PC ------------------------------------------------------------------
-# The first local server lives in the base folder (local_server_dir) with the jar, data/,
-# resources/ and cache/. Every further one is a small folder of its own: its config.json points
-# at the base folder's data, resources and cache, and it keeps its accounts and world in a
-# database of its own. Nothing is downloaded twice; only one of them runs at a time (port 8088).
+# A server on this PC is a small folder with its settings and logs, a game version and a save (a
+# database of its own). The server files (jar, data, resources, cache) exist once per game version
+# and are shared by all servers of that version: in the base folder (local_server_dir) or in
+# VERSIONS/<version>. Only one server runs at a time (port 8088).
+# Servers made before launcher 0.11.3 have no _META file: "main" lives in the base folder itself,
+# further ones follow the version of the base folder.
+
+_META = ".gclauncher-server.json"
+
+
+@dataclass
+class Instance:
+    key: str
+    folder: Path   # config.json and logs
+    files: Path    # jar, data, resources, cache
+    version: str   # game version, "" if the jar's name does not say
+    database: str
+
 
 def instance_folder(base: Path, key: str) -> Path:
     return base if key in ("", "main") else INSTANCES / key
 
 
-def database_name(key: str) -> str:
-    return "grasscutter" if key in ("", "main") else f"grasscutter_{key}"
+def _meta(folder: Path) -> dict:
+    try:
+        data = json.loads((folder / _META).read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def instance(base: Path, key: str) -> Instance:
+    folder = instance_folder(base, key)
+    meta = _meta(folder)
+    version = meta.get("version") or server_version(base)
+    database = meta.get("database") or ("grasscutter" if key in ("", "main") else f"grasscutter_{key}")
+    return Instance(key or "main", folder, files_dir(base, version) if version else base, version, database)
+
+
+def files_dir(base: Path, version: str) -> Path:
+    """Where the server files for this game version are, or are to be downloaded to."""
+    dirs = [base, *(sorted(VERSIONS.iterdir()) if VERSIONS.is_dir() else [])]
+    for d in dirs:
+        if server_version(d) == version:
+            return d
+    if not find_jar(base):
+        return base
+    d, n = VERSIONS / version, 2
+    while find_jar(d):  # the folder was upgraded to another version
+        d, n = VERSIONS / f"{version}-{n}", n + 1
+    return d
 
 
 def _slug(name: str) -> str:
@@ -314,17 +613,19 @@ def _slug(name: str) -> str:
     return slug
 
 
-def create_instance(base: Path, name: str) -> str:
-    """Make the folder of a further local server; returns its key."""
+def create_instance(base: Path, name: str, version: str, database: str) -> str:
+    """Make the folder of a new local server; returns its key."""
     key = _slug(name)
     folder = INSTANCES / key
     folder.mkdir(parents=True)
-    base_cfg = base / "config.json"
-    if base_cfg.is_file():  # start from the base server's settings (it has the right "version")
-        shutil.copyfile(base_cfg, folder / "config.json")
-    apply_instance(folder, base, key)
+    for file in ("config.json", _ADDRESS_MARK):  # start from the settings of the first server
+        if (base / file).is_file():
+            shutil.copyfile(base / file, folder / file)
+    set_instance(base, key, version, database)
+    inst = instance(base, key)
+    apply_instance(inst)
     # The GM Handbook (40 MB) is the same for all; share it where the system allows a link.
-    handbook = base / "GM Handbook"
+    handbook = inst.files / "GM Handbook"
     if handbook.is_dir():
         try:
             (folder / "GM Handbook").symlink_to(handbook, target_is_directory=True)
@@ -333,29 +634,49 @@ def create_instance(base: Path, name: str) -> str:
     return key
 
 
-def apply_instance(folder: Path, base: Path, key: str) -> None:
-    """Point a further server's config.json at the shared files and its own database."""
-    if folder == base:
-        return
-    cfg_file = folder / "config.json"
+def set_instance(base: Path, key: str, version: str, database: str) -> None:
+    folder = instance_folder(base, key)
+    (folder / _META).write_text(json.dumps({"version": version, "database": database}, indent=2) + "\n",
+                                encoding="utf-8")
+
+
+def apply_instance(inst: Instance) -> None:
+    """Point the server's config.json at its files and its save."""
+    cfg_file = inst.folder / "config.json"
+    own_files = inst.folder == inst.files
+    if own_files and not _meta(inst.folder):
+        return  # the first server of an older launcher: its config.json is right as it is
     try:
         data = json.loads(cfg_file.read_text(encoding="utf-8")) if cfg_file.is_file() else {}
     except (OSError, ValueError) as e:
         raise LocalServerError(f"cannot read {cfg_file}: {e}") from e
     fs = data.setdefault("folderStructure", {})
     for name in ("resources", "data", "cache"):
-        fs[name] = (base / name).as_posix() + "/"
+        if not own_files:
+            fs[name] = (inst.files / name).as_posix() + "/"
+        elif Path(fs.get(name, "")).is_absolute() and VERSIONS in Path(fs[name]).parents:
+            fs[name] = f"./{name}/"
     db = data.setdefault("databaseInfo", {})
     for part in ("server", "game"):
-        db.setdefault(part, {})["collection"] = database_name(key)
+        db.setdefault(part, {})["collection"] = inst.database
     cfg_file.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def remove_instance(key: str) -> None:
-    """Delete a further server's folder (its database stays in MongoDB)."""
+    """Delete a server's folder with its settings (its save stays, see saves.delete)."""
     if key in ("", "main"):
         return
-    shutil.rmtree(INSTANCES / key, ignore_errors=True)
+    folder = INSTANCES / key
+    handbook = folder / "GM Handbook"
+    if handbook.is_symlink():
+        handbook.unlink()
+    shutil.rmtree(folder, ignore_errors=True)
+
+
+def remove_files(files: Path) -> None:
+    """Delete server files no server uses any more; only folders the launcher made in VERSIONS."""
+    if files.parent == VERSIONS:
+        shutil.rmtree(files, ignore_errors=True)
 
 
 # -- the running server ----------------------------------------------------------------------
@@ -385,6 +706,9 @@ def startup_phase() -> str:
     return BOOTING
 
 
+_active: "LocalServer | None" = None  # the one that was started last
+
+
 class LocalServer:
     """The server process; its console output goes to LOG."""
 
@@ -400,19 +724,25 @@ class LocalServer:
         """True if the server ended by itself (not through stop()) with an error."""
         return self.proc is not None and self.proc.poll() not in (None, 0)
 
-    def start(self, base: Path, java: str, mirror: str | None = None, key: str = "main") -> None:
-        """Start MongoDB and local server `key` (the files are in `base`); `mirror` (if given) is
-        applied first, see apply_android."""
+    def start(self, base: Path, java: str, mirror: str | None = None, key: str = "main",
+              name: str = "") -> None:
+        """Start MongoDB and local server `key`; `mirror` (if given) is applied first, see
+        apply_android."""
         if self.running():
             return
         java = resolve_java(java)
-        jar = find_jar(base)
+        inst = instance(base, key)
+        jar = find_jar(inst.files)
         if not jar:
-            raise LocalServerError("no server jar in " + str(base))
-        folder = instance_folder(base, key)
+            raise LocalServerError("no server jar in " + str(inst.files))
+        written = saves.records().get(inst.database, {}).get("version", "")
+        if saves.newer(written, inst.version):
+            raise LocalServerError(tr("this save was last used with {new}; a server for {old} cannot open it")
+                                   .format(new=written, old=inst.version))
+        folder = inst.folder
         if not folder.is_dir():
             raise LocalServerError(f"the folder of this server is missing: {folder}")
-        apply_instance(folder, base, key)
+        apply_instance(inst)
         if port_open("127.0.0.1", DISPATCH_PORT):
             raise LocalServerError(f"port {DISPATCH_PORT} is already in use; is a server running?")
         if mirror is not None:
@@ -436,6 +766,9 @@ class LocalServer:
         finally:
             log.close()
         self.key = key
+        global _active
+        _active = self
+        saves.started(inst.database, name or key, inst.version)
 
     def stop(self, timeout: float = 25) -> None:
         """Ask the server to save and stop (console command "stop"), then make sure it ends."""

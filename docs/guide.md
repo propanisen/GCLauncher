@@ -57,6 +57,9 @@ changed one by one under ⚙.
   server on this PC is selected (or one still runs), the *This PC* line. For a server elsewhere (address or URL) the *Server* line shows whether it is online,
   how many players are on it and the ping. **Start Game** starts the game; for a server on this PC that is not running it says
   **Start server** first.
+- While the game runs the launcher minimizes itself (5 seconds after the start) and comes back when
+  the game closes; *Settings → Game* turns that off. It has to stay open: it restores the original
+  game files afterwards.
 - **☰ next to Start Game** — quick actions: update the patch, restore the original game files
   after a crash, download or update dwproton, clear the in-game browser cache, add, edit or
   remove a server, switch the profile, open the account page, start or stop the local server,

@@ -253,6 +253,15 @@ def game_process_running(exe_name: str) -> bool:
         return False
 
 
+def game_active(prefix: Path) -> bool:
+    """Whether a game (or XXMI) runs, also one this launcher did not start."""
+    if WINDOWS:
+        return any(game_process_running(n) for n in ("GenshinImpact.exe", "YuanShen.exe", "XXMI Launcher.exe"))
+    from . import browser_proxy
+
+    return browser_proxy.wine_running(prefix)
+
+
 def wait_for_game_exit(exe_name: str, interval: float = 2.0) -> None:
     """Block until no process with the game's file name is left (Windows)."""
     while game_process_running(exe_name):

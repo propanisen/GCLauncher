@@ -476,7 +476,16 @@ def configure_xxmi(loader_dir: str | Path, game_dir: Path) -> None:
     _write_xxmi_config(root, data)
 
 
+# Held while XXMI or its packages are replaced, so two installs or a game start never meet.
+LOADER_LOCK = threading.RLock()
+
+
 def install_xxmi(tick=None) -> Path:
+    with LOADER_LOCK:
+        return _install_xxmi(tick)
+
+
+def _install_xxmi(tick=None) -> Path:
     """Download the portable XXMI into the launcher's data folder, then GIMI and the libraries
     it needs; returns the folder. An update keeps GIMI, the mods and XXMI's settings.
 
@@ -673,11 +682,17 @@ def launcher_version(root: Path) -> str:
 
 
 def update_packages(loader_dir: str | Path, tick=None) -> list[str]:
-    """Before a start: update an XXMI the launcher installed, and its packages."""
+    """At launcher start: update an XXMI the launcher installed, and its packages. tick is only
+    called once something is installed."""
+    with LOADER_LOCK:
+        return _update_packages(loader_dir, tick)
+
+
+def _update_packages(loader_dir: str | Path, tick=None) -> list[str]:
     root = managed_root(loader_dir)
     if not root:
         return []
-    # The game start waits for this: give up at the first request GitHub does not answer quickly.
+    # A game start waits for this: give up at the first request GitHub does not answer quickly.
     for repo in (XXMI_REPO, *(p.repo for p in PACKAGES)):
         updater.github_api(f"repos/{repo}/releases/latest", timeout=6, offline_ok=False)
     if root.resolve() == XXMI_DIR.resolve():

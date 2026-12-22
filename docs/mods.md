@@ -66,8 +66,9 @@ up to three levels below (XXMI keeps this game's copy in its `GIMI` subfolder) a
   10 and later ship `tar`, which reads all three).
 
 With mods on, the main window's status card has a **Mods** row: the installed GIMI and XXMI
-versions and any newer ones on GitHub (installed on the next start), or the mod being
-installed.
+versions, or what is being installed. An XXMI the launcher installed is kept up to date: when the
+launcher starts, it looks for newer versions on GitHub and installs them in the background, without
+a restart. Starting the game does not check again; it only waits for an install still under way.
 
 The launcher only asks GameBanana when you open the window, choose a section or sort, turn a page or search. It keeps the
 answers for ten minutes and the preview pictures on disk, and spaces its requests, so it does not

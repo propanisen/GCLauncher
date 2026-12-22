@@ -9,20 +9,21 @@ it was.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QIcon, QPixmap
 from PySide6.QtWidgets import (
-    QButtonGroup, QCheckBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
+    QButtonGroup, QCheckBox, QComboBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
     QListWidget, QListWidgetItem, QPushButton, QRadioButton, QSpinBox, QStackedWidget,
     QToolButton, QVBoxLayout, QWidget,
 )
 
-from . import APP_NAME, android_mirror, exe_icon, java_runtime, local_server, mongodb, paths, patch, server
+from . import APP_NAME, android_mirror, exe_icon, java_runtime, local_server, mongodb, paths, patch, saves, server
 from .config import Config, Server
 from .i18n import N_, tr
-from .ui import (address_value, check_game_folder, link_address_fields, ANDROID_MIRROR_GUIDE, INK, android_mirror_text, ask, ProgressRow, accent_colors, game_state_text, run_bg,
+from .ui import (address_value, check_game_folder, link_address_fields, ANDROID_MIRROR_GUIDE, INK, android_mirror_text, ask, ProgressRow, accent_colors, game_state_text, open_path, open_url, run_bg,
                  svg_icon)
 
 LOCAL_NAME = N_("This PC")
@@ -34,23 +35,67 @@ GAME_VERSION = " / ".join(GAME_VERSIONS)  # shown in texts
 WELCOME, GAME, CHOICE, REMOTE, LOCAL, ANDROID, PATCH, MODS, DONE = range(9)
 
 
+@dataclass
+class Upgrade:
+    """A move of the local server to a newer game version, and what has to be there for it."""
+    old: str
+    new: str
+    ready: bool  # the game on this PC has the new version (or none is set)
+    needs: list[str]  # rich text, one line each
+
+
+def _upgrade(inst: local_server.Instance, game_dir: Path | None, android_dir: str) -> Upgrade | None:
+    new = local_server.upgrade_version(inst.files)
+    if not new:
+        return None
+    good = '<span style="color:#7ee2a0">✔ {}</span>'
+    bad = '<span style="color:#ef6b6b">✘ {}</span>'
+    game, needs = patch.game_version(game_dir), []
+    if game == new:
+        needs.append(good.format(tr("Game on this PC: {version}").format(version=game)))
+    else:
+        needs.append(bad.format(tr("Game on this PC: {have}, needs {version}. Get that version and set its "
+                                   "folder first (Settings → Game).").format(have=game or tr("none"), version=new)))
+    if android_dir:
+        data = android_mirror.check(Path(android_dir).expanduser())
+        have = data.version if data.is_mirror else ""
+        if have and new.startswith(have + ".") and data.complete:
+            needs.append(good.format(tr("Android data in your folder: {version}").format(version=have)))
+        elif have and new.startswith(have + "."):
+            needs.append(bad.format(tr("Android data in your folder: {version}, but not complete").format(version=have)))
+        else:
+            needs.append(bad.format(tr("Android data in your folder: {have}, needs {version}")
+                                    .format(have=have or tr("none"), version=new)))
+        needs.append("• " + tr("Android phones: the app for {version}").format(version=new))
+    else:
+        needs.append("• " + tr("Android phones, if you use any: the app and the game data for {version}").format(version=new))
+    return Upgrade(inst.version, new, not game or game == new, needs)
+
+
 class LocalDownloads(QWidget):
     """The four downloads a server on this PC needs, each with a progress bar.
 
-    They are shared by every server on this PC, so they are fetched only once. `changed` fires
+    Servers of the same game version share them, so they are fetched only once. `changed` fires
     when the state is known or changes; `ready` and `busy` tell where things stand.
     """
 
     changed = Signal()
     tick = Signal(str, object, str)  # download key, fraction (or None), detail
     note = Signal(str)
+    finished = Signal(bool)  # a download run ended; True if all of it worked
 
     WAITING = {"server": N_("waiting · about 90 MB"), "resources": N_("waiting · about 500 MB, 3 GB on disk"),
                "mongodb": N_("waiting · about 110 MB"), "java": N_("waiting · about 50 MB")}
 
-    def __init__(self, cfg: Config, parent=None):
+    def __init__(self, cfg: Config, parent, target, full=False):
+        """target() -> (folder of the server files, game version they are for)."""
         super().__init__(parent)
         self.cfg = cfg
+        self.target = target
+        self.full = full  # the update window: also data/, MongoDB and Java are compared
+        self.unknown = ""  # why newer versions could not be looked up
+        self._check = 0  # number of the newest check; answers of older ones are dropped
+        self.updates: dict[str, str] = {}  # download key -> what is newer, see status()
         self.ready = False
         self.busy = False
         v = QVBoxLayout(self)
@@ -62,6 +107,10 @@ class LocalDownloads(QWidget):
             "mongodb": ProgressRow(tr("MongoDB 8.0")),
             "java": ProgressRow(tr("Java 21")),
         }
+        if full:
+            order = ("server", "data", "resources", "mongodb", "java")
+            self.rows["data"] = ProgressRow(tr("Server data (data folder)"))
+            self.rows = {k: self.rows[k] for k in order}
         for row in self.rows.values():
             v.addWidget(row)
         line = QHBoxLayout()
@@ -77,55 +126,111 @@ class LocalDownloads(QWidget):
         self.note.connect(lambda m: self.state.setText(m))
 
     def folder(self) -> Path:
-        return Path(self.cfg.get("local_server_dir") or local_server.DEFAULT_DIR).expanduser()
+        return self.target()[0]
 
-    def status(self) -> dict[str, str]:
+    def status(self, folder: Path) -> dict[str, str]:
         """For each download: "" if still needed, else a short "what is there" text."""
-        folder, java = self.folder(), self.cfg.get("java")
+        java = self.cfg.get("java")
         jar = local_server.find_jar(folder)
         java_ok = (local_server.java_major(local_server.resolve_java(java)) or 0) >= 21
         mongo = mongodb.answers() or bool(mongodb.mongod_path())
         return {
-            "server": jar.name if jar else "",
-            "resources": tr("in place") if jar and local_server.has_resources(folder) else "",
+            "server": local_server.server_name(folder),
+            "resources": (local_server.resources_date(folder) or tr("in place"))
+                         if jar and local_server.has_resources(folder) else "",
             "mongodb": (mongodb.installed_version() or tr("running")) if mongo else "",
             "java": (java_runtime.installed_version() or tr("found on this system")) if java_ok else "",
         }
 
-    def check(self):
+    def find_updates(self, folder: Path, version: str) -> dict[str, str]:
+        """What of the things that are there is newer elsewhere, for servers of this game version."""
+        found = {}
+        try:
+            local_server.pick_release(version)
+            local_server._resources_head(version)
+            self.unknown = ""
+        except Exception as e:  # noqa: BLE001 - said below instead of "up to date"
+            self.unknown = str(e)
+        tag = local_server.server_update(folder, version)
+        if tag:
+            found["server"] = tag
+        if local_server.resources_update(folder, version):
+            found["resources"] = local_server.resources_date(folder, version) or tr("newer version")
+        if self.full:
+            found |= {k: v for k, v in (("mongodb", mongodb.newer_version()),
+                                        ("java", java_runtime.newer_version())) if v}
+        return found
+
+    def check(self, then=None):
+        """Look at everything again; then() is called once the rows show it."""
         if self.busy:
             return
+        self._check += 1
+        number, (folder, version) = self._check, self.target()
+        self.ready, self.updates = False, {}
         self.state.setText(tr("Checking…"))
+        self.button.hide()  # until it is known what it would do
+        self.changed.emit()
 
-        def show(state: dict[str, str]):
+        def failed(msg: str):
+            if number == self._check:
+                self.state.setText(f'<span style="color:#ef6b6b">✘ {msg}</span>')
+
+        def show(result):
+            if number != self._check:
+                return
+            state, self.updates, changed = result
+            if self.full:
+                own = " · " + tr("{n} changed by you, they stay").format(n=changed) if changed else ""
+                if not state["server"]:
+                    self.rows["data"].waiting(tr("comes with the server"))
+                elif "server" in self.updates:
+                    self.rows["data"].outdated(tr("updated with the server") + own)
+                else:
+                    self.rows["data"].done(tr("up to date") + own)
             for key, have in state.items():
-                if have:
+                if have and key in self.updates:
+                    self.rows[key].outdated(f"{have}  →  <b>{self.updates[key]}</b>")
+                elif have:
                     self.rows[key].done(have)
                 else:
                     self.rows[key].waiting(tr(self.WAITING[key]))
             self.ready = all(state.values())
-            self.button.setVisible(not self.ready)
-            self.state.setText(tr("✔ Everything is here.") if self.ready else "")
+            self.button.setText(tr("Update now") if self.ready else tr("Download everything"))
+            self.button.setVisible(not self.ready or bool(self.updates))
+            if self.ready and self.unknown:
+                self.state.setText('<span style="color:#f5b83d">⚠ ' + tr("Could not look for updates: {e}").format(e=self.unknown)
+                                   + "</span>")
+            elif self.ready and self.updates:
+                self.state.setText(tr("Accounts, world and settings stay. The old version is kept in "
+                                      "the backups folder."))
+            else:
+                self.state.setText("" if not self.ready else tr("✔ Everything is up to date.") if self.full
+                                   else tr("✔ Everything is here."))
             self.changed.emit()
-        run_bg(self.status, show, owner=self)
+            if then:
+                then()
+        run_bg(lambda: (self.status(folder), self.find_updates(folder, version),
+                        local_server.changed_data(folder) if self.full else 0), show, failed, owner=self)
 
     def download(self):
-        folder = self.folder()
+        folder, version = self.target()
+        updates = set(self.updates)
         say = self.note.emit
 
         def tick_for(key):
             return lambda fraction, detail: self.tick.emit(key, fraction, detail)
 
         def work():
-            state = self.status()
+            state = self.status(folder)
             steps = (
-                ("server", lambda t: local_server.download_server(folder, say, t)),
+                ("server", lambda t: local_server.download_server(folder, say, t, version)),
                 ("resources", lambda t: local_server.download_resources(folder, say, t)),
                 ("mongodb", lambda t: mongodb.download(say, t)),
                 ("java", lambda t: java_runtime.download(say, t)),
             )
             for key, step in steps:
-                if state[key]:
+                if state[key] and key not in updates:
                     continue
                 self.tick.emit(key, None, tr("Starting…"))
                 try:
@@ -137,10 +242,12 @@ class LocalDownloads(QWidget):
 
         def done(_):
             self._set_busy(False)
+            self.finished.emit(True)
             self.check()
 
         def failed(msg):
             self._set_busy(False)
+            self.finished.emit(False)
             key, _, text = msg.partition(": ")
             if key in self.rows:
                 self.rows[key].failed(text)
@@ -156,13 +263,12 @@ class LocalDownloads(QWidget):
         self.changed.emit()
 
 
-class NewLocalServer(QDialog):
-    """+ → New server on this PC: a name, and the shared downloads if they are not there yet."""
+class _Sheet(QDialog):
+    """A framed window over the main window with a title, a close button and the downloads."""
 
-    def __init__(self, parent, cfg: Config, taken: set[str]):
-        super().__init__(parent)
-        self.cfg = cfg
-        self.taken = taken
+    downloads: LocalDownloads
+
+    def _frame(self, title: str) -> QVBoxLayout:
         self.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setModal(True)
@@ -174,7 +280,7 @@ class NewLocalServer(QDialog):
         v.setContentsMargins(28, 20, 20, 22)
         v.setSpacing(10)
         top = QHBoxLayout()
-        top.addWidget(QLabel(tr("New server on this PC"), objectName="paneltitle"))
+        top.addWidget(QLabel(title, objectName="paneltitle"))
         top.addStretch()
         close = QToolButton(objectName="close")
         close.setIcon(svg_icon("close", INK))
@@ -183,76 +289,17 @@ class NewLocalServer(QDialog):
         close.clicked.connect(self.reject)
         top.addWidget(close)
         v.addLayout(top)
-        self.first = not any(s.local_key == "main" for s in cfg.servers())
-        info = QLabel(tr("A Grasscutter server that runs on this PC. One of them runs at a time; "
-                      "starting another stops the running one first."), objectName="muted")
-        info.setWordWrap(True)
-        v.addWidget(info)
-        v.addWidget(QLabel(tr("Name"), objectName="section"))
-        self.name = QLineEdit(self._free_name())
-        self.name.textChanged.connect(lambda _t: self._update())
-        v.addWidget(self.name)
-        v.addWidget(QLabel(tr("Its own"), objectName="section"))
-        self.own = QLabel("", objectName="muted")
-        self.own.setWordWrap(True)
-        self.own.setTextFormat(Qt.RichText)
-        self.own.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        v.addWidget(self.own)
-        v.addWidget(QLabel(tr("Shared by all servers on this PC (downloaded once)"), objectName="section"))
-        self.downloads = LocalDownloads(cfg, self)
-        self.downloads.changed.connect(self._update)
-        v.addWidget(self.downloads)
-        v.addStretch()
-        nav = QHBoxLayout()
-        nav.addStretch()
-        self.why = QLabel("", objectName="warn")
-        nav.addWidget(self.why)
-        cancel = QPushButton(tr("Cancel"))
-        cancel.clicked.connect(self.reject)
-        nav.addWidget(cancel)
-        self.ok = QPushButton(tr("Create"), objectName="primary")
-        self.ok.clicked.connect(self.accept)
-        nav.addWidget(self.ok)
-        v.addLayout(nav)
-        self.downloads.check()
-        self._update()
+        return v
 
-    def _free_name(self) -> str:
-        name, n = tr(LOCAL_NAME), 2
-        while name in self.taken:
-            name, n = f"{tr(LOCAL_NAME)} {n}", n + 1
-        return name
+    def _fit(self):
+        """Grow with the notes below the downloads; a too low window would cut the rows off."""
+        need = self.layout().totalHeightForWidth(self.width())
+        if self.isVisible() and need > self.height():
+            self.resize(self.width(), need)
 
-    def value(self) -> str:
-        return self.name.text().strip()
-
-    def _own_text(self) -> str:
-        if self.first:
-            key = "main"
-            folder = self.downloads.folder()
-        else:
-            key = local_server._slug(self.value() or "server")
-            folder = local_server.INSTANCES / key
-        home = str(Path.home())
-        where = str(folder).replace(home, "~", 1) if str(folder).startswith(home) else str(folder)
-        settings = (tr("<b>config.json</b> — the server's settings") if self.first else
-                    tr("<b>config.json</b> — its own settings, copied from the first server on this PC"))
-        return (tr('<b>Accounts, characters and world</b> — in its own database <code>{database_name}</code> in MongoDB<br>{settings}<br><b>Folder</b> — <code>{where}</code> (logs, settings').format(database_name=local_server.database_name(key), settings=settings, where=where)
-                + (tr(", and the shared files below)") if self.first else tr("; about 100 KB)")))
-
-    def _update(self):
-        self.own.setText(self._own_text())
-        why = ""
-        if not self.value():
-            why = tr("Enter a name")
-        elif self.value() in self.taken:
-            why = tr("A server with this name exists")
-        elif self.downloads.busy:
-            why = tr("Wait for the downloads to finish")
-        elif not self.downloads.ready:
-            why = tr("Download the shared files first")
-        self.why.setText(why)
-        self.ok.setEnabled(not why)
+    def _fit_soon(self):
+        for ms in (0, 100):  # again once a note that has just appeared is laid out
+            QTimer.singleShot(ms, self, self._fit)
 
     def reject(self):
         if not self.downloads.busy:
@@ -264,6 +311,359 @@ class NewLocalServer(QDialog):
             self.resize(640, self.sizeHint().height())
             self.move(p.geometry().center() - self.rect().center())
         super().showEvent(e)
+
+
+def local_base(cfg: Config) -> Path:
+    return Path(cfg.get("local_server_dir") or local_server.DEFAULT_DIR).expanduser()
+
+
+def _free_name(taken: set[str]) -> str:
+    name, n = tr(LOCAL_NAME), 2
+    while name in taken:
+        name, n = f"{tr(LOCAL_NAME)} {n}", n + 1
+    return name
+
+
+def new_server(cfg: Config, name: str, version: str, save: str = "", copy: bool = False) -> str:
+    """Make a server on this PC and return its key. save: continue this one, or with `copy` a copy
+    of it; "" = a new, empty save. Runs in a worker thread (MongoDB may have to start)."""
+    base = local_base(cfg)
+    if save and not copy:
+        _keep_old_save(save, version)
+        database = save
+    else:
+        database = saves.free_name(name)
+        if save:
+            saves.copy(save, database, name)
+        saves.note(database, name=name)
+    return local_server.create_instance(base, name, version, database)
+
+
+def _keep_old_save(database: str, new: str) -> None:
+    """Before a save goes to a newer game version, which older servers cannot open any more:
+    keep a copy of it, which can be chosen for a new server later."""
+    info = saves.records().get(database, {})
+    old = info.get("version", "")
+    if old and not saves.newer(new, old) or not saves.available():
+        return
+    if not next((s.accounts for s in saves.listing() if s.database == database), 0):
+        return  # nobody has played there
+    name = tr("{name} (before {version})").format(name=info.get("name") or database, version=new)
+    saves.copy(database, saves.free_name(f"{database.removeprefix('grasscutter').strip('_') or 'main'}-{old or 'old'}"), name)
+
+
+class UpdateLocalServer(_Sheet):
+    """What a server on this PC consists of, what is newer, a button that updates it, and one that
+    moves it to a newer game version."""
+
+    def __init__(self, main, cfg: Config, key: str):
+        super().__init__(main)
+        self.main = main
+        self.cfg = cfg
+        self.key = key
+        self.base = local_base(cfg)
+        self.inst = local_server.instance(self.base, key)
+        self.files, self.version = self.inst.files, self.inst.version
+        self.upgrade: Upgrade | None = None
+        self.restart_key = ""  # the server that ran and starts again after the update
+        self.name = next((s.name for s in cfg.servers() if s.local_key == key), tr(LOCAL_NAME))
+        v = self._frame(tr("Update {name}").format(name=f"{self.name} · {self.version}"))
+        info = QLabel(tr("Accounts, world and config.json stay. Replaced files go to the backups folder. "
+                      "Servers on this PC with the same game version share these parts."), objectName="muted")
+        info.setWordWrap(True)
+        v.addWidget(info)
+        self.downloads = LocalDownloads(cfg, self, lambda: (self.files, self.version), full=True)
+        self.downloads.button.clicked.disconnect()
+        self.downloads.button.clicked.connect(lambda: self._stopped(self.downloads.download))
+        self.downloads.changed.connect(self._changed)
+        self.downloads.finished.connect(self._finished)
+        v.addWidget(self.downloads)
+        self.needs = QLabel("")
+        self.needs.setWordWrap(True)
+        self.needs.setTextFormat(Qt.RichText)
+        self.needs.hide()
+        v.addWidget(self.needs)
+        self.up_btn = QPushButton("")
+        self.up_btn.clicked.connect(self._upgrade_clicked)
+        self.up_btn.hide()
+        v.addWidget(self.up_btn, alignment=Qt.AlignLeft)
+        v.addStretch()
+        nav = QHBoxLayout()
+        self.news = QPushButton(tr("What is new?"))
+        self.news.clicked.connect(lambda: open_url(
+            f"https://github.com/{local_server.SERVER_REPO}/releases/tag/{self.downloads.updates['server']}"))
+        self.news.hide()
+        nav.addWidget(self.news)
+        folder = QPushButton(tr("Open folder"))
+        folder.clicked.connect(lambda: open_path(self.files))
+        nav.addWidget(folder)
+        nav.addStretch()
+        self.close_btn = QPushButton(tr("Close"))
+        self.close_btn.clicked.connect(self.reject)
+        nav.addWidget(self.close_btn)
+        v.addLayout(nav)
+        self.downloads.check()
+        self._look_for_upgrade()
+
+    def _look_for_upgrade(self):
+        def show(up: Upgrade | None):
+            self.upgrade = up
+            if up:
+                self.needs.setText(
+                    '<b style="color:#f5b83d">⬆ ' + tr("Upgrade to game version {version} available").format(version=up.new)
+                    + "</b><br>" + tr("Every device needs the new game version first, or it cannot connect to the server:")
+                    + "<br>" + "<br>".join(up.needs))
+                self.up_btn.setText(tr("Upgrade to {version}…").format(version=up.new))
+                self.up_btn.setEnabled(up.ready)
+            self._changed()
+        inst, game_dir, android = self.inst, self.cfg.game_dir, self.cfg.get("android_mirror")
+        run_bg(lambda: _upgrade(inst, game_dir, android), show, owner=self)
+
+    def _changed(self):
+        d = self.downloads
+        self.close_btn.setEnabled(not d.busy)
+        for w in (self.needs, self.up_btn):
+            w.setVisible(bool(self.upgrade) and not d.busy)
+        self.news.setVisible("server" in d.updates)
+        if self.main.local.running() and not d.busy and d.updates:
+            d.state.setText(tr("The server is running: it is stopped for the update and started again."))
+        self._fit_soon()
+
+    def _stopped(self, then):
+        """Run then() with the local server stopped."""
+        if not self.main.local.running():
+            then()
+            return
+        self.restart_key = self.main.local.key
+        self.downloads._set_busy(True)
+        self.downloads.state.setText(tr("Stopping the local server…"))
+        run_bg(self.main.local.stop, lambda _r: then(), self._failed, owner=self)
+
+    def _failed(self, msg: str):
+        self.downloads._set_busy(False)
+        self._finished(False)
+        self.downloads.state.setText(f'<span style="color:#ef6b6b">✘ {msg}</span>')
+
+    def _upgrade_clicked(self):
+        up = self.upgrade
+        text = tr("Upgrade {name} from {old} to {new}?\n\nEvery device needs the game in version {new}, "
+                  "Android phones also the app and the game data for it. Devices with {old} can no longer "
+                  "connect.\n\nA copy of accounts and world is kept first. It can be chosen for a new {old} "
+                  "server later.")
+        if ask(self, tr("Upgrade"), text.format(name=self.name, old=up.old, new=up.new)):
+            self._stopped(self._upgrade_now)
+
+    def _upgrade_now(self):
+        new, d = self.upgrade.new, self.downloads
+        d._set_busy(True)
+        d.state.setText(tr("Keeping a copy of accounts and world…"))
+        inst, base = self.inst, self.base
+        others = [s.local_key for s in self.cfg.servers() if s.local_key and s.local_key != self.key]
+
+        def prepare() -> Path:
+            if not saves.records().get(inst.database, {}).get("version"):
+                saves.note(inst.database, name=self.name, version=inst.version)
+            _keep_old_save(inst.database, new)
+            files = local_server.files_dir(base, new)
+            # The files are turned into the new version if this is the only server that uses them;
+            # with others, or when the new version is here already, they stay.
+            if not local_server.find_jar(files) and all(
+                    local_server.instance(base, k).files != inst.files for k in others):
+                return inst.files
+            return files
+
+        def go(files: Path):
+            self.files, self.version = files, new
+            d._set_busy(False)
+            d.check(then=lambda: d.download() if d.updates or not d.ready else self._finished(True))
+        run_bg(prepare, go, self._failed, owner=self)
+
+    def _finished(self, _ok: bool):
+        # What counts is which version the files have now, also after a failed upgrade.
+        if self.version != self.inst.version:
+            if local_server.server_version(self.files) == self.version:
+                local_server.set_instance(self.base, self.key, self.version, self.inst.database)
+                self.upgrade = None
+            else:
+                self.files, self.version = self.inst.files, self.inst.version
+            self.inst = local_server.instance(self.base, self.key)
+        key, self.restart_key = self.restart_key, ""
+        if key:
+            self.main.start_local_server(key, quiet=True)
+
+
+class NewLocalServer(_Sheet):
+    """+ → New server on this PC: name, game version, save, and the downloads still needed."""
+
+    def __init__(self, parent, cfg: Config, taken: set[str]):
+        super().__init__(parent)
+        self.cfg = cfg
+        self.taken = taken
+        self.key = ""  # of the server that was made
+        self.making = False
+        self.found: list[saves.Save] = []
+        self.game = patch.game_version(cfg.game_dir) or ""
+        v = self._frame(tr("New server on this PC"))
+        info = QLabel(tr("A Grasscutter server that runs on this PC. One of them runs at a time; "
+                      "starting another stops the running one first."), objectName="muted")
+        info.setWordWrap(True)
+        v.addWidget(info)
+        v.addWidget(QLabel(tr("Name"), objectName="section"))
+        self.name = QLineEdit(_free_name(taken))
+        self.name.textChanged.connect(lambda _t: self._update())
+        v.addWidget(self.name)
+
+        v.addWidget(QLabel(tr("Game version"), objectName="section"))
+        self.version = QComboBox()
+        for ver in GAME_VERSIONS:
+            self.version.addItem(ver + (" · " + tr("fits your game") if ver == self.game else ""), ver)
+        self.version.setCurrentIndex(max(0, self.version.findData(self.game)))
+        self.version.currentIndexChanged.connect(lambda _i: self._version_changed())
+        v.addWidget(self.version)
+        self.version_note = QLabel("", objectName="warn")
+        self.version_note.setWordWrap(True)
+        v.addWidget(self.version_note)
+
+        v.addWidget(QLabel(tr("Accounts and world"), objectName="section"))
+        self.save = QComboBox()
+        self.save.currentIndexChanged.connect(lambda _i: self._update())
+        v.addWidget(self.save)
+        self.save_note = QLabel("", objectName="muted")
+        self.save_note.setWordWrap(True)
+        v.addWidget(self.save_note)
+
+        v.addWidget(QLabel(tr("Server files (servers with the same game version share them)"), objectName="section"))
+        self.downloads = LocalDownloads(cfg, self, self._target)
+        self.downloads.changed.connect(self._update)
+        v.addWidget(self.downloads)
+        v.addStretch()
+        nav = QHBoxLayout()
+        nav.addStretch()
+        self.why = QLabel("", objectName="warn")
+        nav.addWidget(self.why)
+        cancel = QPushButton(tr("Cancel"))
+        cancel.clicked.connect(self.reject)
+        nav.addWidget(cancel)
+        self.ok = QPushButton(tr("Create"), objectName="primary")
+        self.ok.clicked.connect(self._create)
+        nav.addWidget(self.ok)
+        v.addLayout(nav)
+        self._version_changed()
+        run_bg(self._find_saves, self._show_saves, owner=self)
+
+    def _target(self) -> tuple[Path, str]:
+        version = self.version.currentData()
+        return local_server.files_dir(local_base(self.cfg), version), version
+
+    def _find_saves(self) -> list[saves.Save]:
+        found = [s for s in saves.listing() if s.accounts]
+        # Saves from before the launcher noted versions belong to the first server's version.
+        base = local_base(self.cfg)
+        names = {local_server.instance(base, s.local_key).database: s.name
+                 for s in self.cfg.servers() if s.local_key}
+        for s in found:
+            s.version = s.version or local_server.server_version(base)
+            s.name = names.get(s.database, tr(LOCAL_NAME) if s.name == "grasscutter" else s.name)
+        return found
+
+    def _show_saves(self, found: list[saves.Save]):
+        self.found = found
+        self._fill_saves()
+
+    def _fill_saves(self):
+        self.save.blockSignals(True)
+        self.save.clear()
+        self.save.addItem(tr("New, empty"), None)
+        version = self.version.currentData()
+        for s in self.found:
+            if saves.newer(s.version, version):
+                continue  # an older server cannot open it
+            about = " · ".join(filter(None, (
+                s.version, tr("{n} accounts").format(n=s.accounts),
+                tr("last used {date}").format(date=s.last) if s.last else "")))
+            self.save.addItem(tr("Copy of “{name}”").format(name=s.name) + f" · {about}", (s, True))
+            self.save.addItem(tr("Continue “{name}”").format(name=s.name) + f" · {about}", (s, False))
+        self.save.blockSignals(False)
+        self._update()
+
+    def _version_changed(self):
+        version = self.version.currentData()
+        fits = not self.game or self.game == version
+        self.version_note.setText("" if fits else tr(
+            "⚠ Your game is {game}. To play on this server you need the game in version {version} (a second game "
+            "folder; switch with ☰ → Profile).").format(game=self.game, version=version))
+        self.version_note.setVisible(not fits)
+        self._fill_saves()
+        self.downloads.check()
+
+    def value(self) -> str:
+        return self.name.text().strip()
+
+    def _save_text(self) -> str:
+        chosen = self.save.currentData()
+        if not chosen:
+            hidden = sum(saves.newer(s.version, self.version.currentData()) for s in self.found)
+            text = tr("Everyone starts from the beginning on this server.")
+            return text + (" " + tr("{n} saves from a newer game version cannot be opened with this one.")
+                           .format(n=hidden) if hidden else "")
+        s, copy = chosen
+        if copy:
+            return tr("The original stays as it is; both go on separately.")
+        text = tr("The same accounts and world, not a copy.")
+        if saves.newer(self.version.currentData(), s.version):
+            text += " " + tr("It is moved from {old} to {new}; servers for {old} cannot open it any more. A copy of the "
+                             "old state is kept.").format(old=s.version, new=self.version.currentData())
+        return text
+
+    def _update(self):
+        self.save_note.setText(self._save_text())
+        busy = self.downloads.busy or self.making
+        self.version.setEnabled(not busy)
+        self.save.setEnabled(not busy)
+        self.name.setEnabled(not self.making)
+        why = ""
+        if self.making:
+            why = tr("Creating the server…")
+        elif not self.value():
+            why = tr("Enter a name")
+        elif self.value() in self.taken:
+            why = tr("A server with this name exists")
+        elif self.downloads.busy:
+            why = tr("Wait for the downloads to finish")
+        elif not self.downloads.ready:
+            why = tr("Download the server files first")
+        self.why.setText(why)
+        self.ok.setEnabled(not why)
+        self._fit_soon()
+
+    def _create(self):
+        chosen = self.save.currentData()
+        name, version = self.value(), self.version.currentData()
+        save, copy = (chosen[0], chosen[1]) if chosen else (None, False)
+
+        def work() -> str:
+            if save:
+                saves.note(save.database, name=save.name, version=save.version)
+            return new_server(self.cfg, name, version, save.database if save else "", copy)
+
+        def done(key: str):
+            self.key = key
+            self.making = False
+            self.accept()
+
+        def failed(msg: str):
+            self.making = False
+            self._update()
+            self.why.setText(f"✘ {msg}")
+        self.making = True
+        self._update()
+        run_bg(work, done, failed, owner=self)
+
+    def reject(self):
+        if not self.making:
+            super().reject()
+
+
 TITLES = {WELCOME: N_("Welcome"), GAME: N_("Game folder"), CHOICE: N_("Server"), REMOTE: N_("Server address"),
           LOCAL: N_("Server on this PC"), ANDROID: N_("Android data"), PATCH: N_("Client patch"), MODS: N_("Mods"),
           DONE: N_("Done")}
@@ -590,7 +990,7 @@ class SetupWizard(QDialog):
         self._text(v, tr("Everything is downloaded into the launcher's own folder; nothing is "
                       "installed system-wide. This takes a few minutes, and only once: further "
                       "servers on this PC share these files."), "muted")
-        self.downloads = LocalDownloads(self.cfg, w)
+        self.downloads = LocalDownloads(self.cfg, w, self._local_target)
         self.downloads.changed.connect(self._update_next)
         v.addWidget(self.downloads)
         v.addStretch()
@@ -793,6 +1193,17 @@ class SetupWizard(QDialog):
                     tr('<span style="color:#ef6b6b">✘ {describe}</span><br>You can still go on; Start Game turns on once the server answers.').format(describe=st.describe()))
         run_bg(lambda: server.probe(srv), show, owner=self)
 
+    def _local_target(self) -> tuple[Path, str]:
+        """An existing server on this PC stays as it is; else one for the chosen game is made."""
+        base = local_base(self.cfg)
+        old = next((s for s in self.cfg.servers() if s.local_key), None)
+        if old:
+            inst = local_server.instance(base, old.local_key)
+            return inst.files, inst.version
+        game = patch.game_version(self._game_dir())
+        version = game if game in GAME_VERSIONS else GAME_VERSIONS[0]
+        return local_server.files_dir(base, version), version
+
     def _enter_local(self):
         self.downloads.check()
 
@@ -868,8 +1279,11 @@ class SetupWizard(QDialog):
         c = self.cfg
         c.set("game_dir", str(self._game_dir() or ""))
         if self.use_local.isChecked():
-            existing = next((s for s in c.servers() if s.local_key == "main"), None)
-            srv = existing or Server(tr(LOCAL_NAME), "127.0.0.1", local_server.DISPATCH_PORT)
+            srv = next((s for s in c.servers() if s.local_key), None)
+            if not srv:
+                name = _free_name({s.name for s in c.servers()})
+                key = new_server(c, name, self._local_target()[1])
+                srv = Server(name, "127.0.0.1", local_server.DISPATCH_PORT, key)
             c.set("android_mirror", str(self._android_dir() or "") if self.android_folder.isChecked() else "")
         else:
             srv = self._remote()

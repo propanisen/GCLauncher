@@ -37,8 +37,20 @@ def installed_version() -> str | None:
     return exe.parent.parent.name if exe else None  # e.g. jdk-21.0.13.1+2-jre
 
 
-def download(progress=None, tick=None) -> str:
-    """Download and unpack the latest Temurin 21 JRE; returns its version."""
+def newer_version() -> str:
+    """A newer Java 21 than the downloaded one, or "". Never raises."""
+    have = installed_version()
+    if not have:
+        return ""
+    try:
+        name = _latest()["release_name"]
+    except Exception:  # noqa: BLE001 - offline: nothing to offer
+        return ""
+    return name if updater._ver_tuple(name) > updater._ver_tuple(have) else ""
+
+
+def _latest() -> dict:
+    """Adoptium's newest Java 21 build for this system."""
     arch = {"x86_64": "x64", "amd64": "x64", "aarch64": "aarch64", "arm64": "aarch64"}.get(
         platform.machine().lower())
     if not arch:
@@ -47,7 +59,12 @@ def download(progress=None, tick=None) -> str:
     assets = json.loads(updater._get(url, timeout=30))
     if not assets:
         raise JavaError("Adoptium lists no Java 21 build for this system")
-    a = assets[0]
+    return assets[0]
+
+
+def download(progress=None, tick=None) -> str:
+    """Download and unpack the latest Temurin 21 JRE; returns its version."""
+    a = _latest()
     pkg = a["binary"]["package"]
     version = a.get("release_name") or a["version"]["semver"]
     if installed_version() and installed_version().startswith(version):

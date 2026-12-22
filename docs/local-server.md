@@ -5,20 +5,17 @@
 For playing without a separate server machine, the setup assistant, **＋ → New server on this
 PC** or *Settings → Local server* set one up on this PC. Each download shows a progress bar:
 
-1. **Download server** fetches the latest
-   [Grasscutter](https://github.com/propanisen/Grasscutter) release, checks its SHA-256 and
-   unpacks it to `~/.local/share/gclauncher/server`. Doing it again updates the server and keeps
-   your `config.json` and `resources/`.
-2. **Download resources** puts the resource pack into `resources/` (about 500 MB to download,
-   3 GB on disk). With `git` installed it clones it, so later updates are small; without git it
-   downloads the zip.
-3. **Download MongoDB** fetches MongoDB Community Server 8.0 for your system straight from
+1. **Grasscutter server**: the newest [Grasscutter](https://github.com/propanisen/Grasscutter)
+   release for the chosen game version, checked against its SHA-256.
+2. **Resource pack** for that version (about 500 MB to download, 3 GB on disk). With `git`
+   installed it is cloned, so later updates are small; without git the zip is downloaded.
+3. **MongoDB**: the launcher fetches MongoDB Community Server 8.0 for your system straight from
    mongodb.com (checksum-verified, about 100 MB) into `~/.local/share/gclauncher/mongodb`.
    Nothing is installed system-wide and no admin rights are needed. It only runs while the local
    server runs and only listens on this PC; the database lives in
    `~/.local/share/gclauncher/mongodb-data` and survives updates. If a MongoDB already runs on
    port 27017, the launcher uses that one and needs no download.
-4. **Download Java** fetches Java 21 (Eclipse Temurin JRE, about 50 MB) from adoptium.net,
+4. **Java**: the launcher fetches Java 21 (Eclipse Temurin JRE, about 50 MB) from adoptium.net,
    checksum-verified, into `~/.local/share/gclauncher/java`. Not needed if Java 21 or newer is
    already installed; the launcher prefers that one. The *Check* section says what is still
    missing.
@@ -33,15 +30,47 @@ launcher stops the server cleanly (it saves), then MongoDB. The launcher never s
 its own; you always start it yourself. **☰ → Open local server log** shows the server's
 `logs/latest.log`.
 
-## Several servers on this PC
+## A new server: game version and save
 
-**＋ → New server on this PC** makes another one, for example a second world to try something.
-Nothing is downloaded again: all servers on this PC share the server release, the resource pack,
-MongoDB and Java. A further server is a small folder in `~/.local/share/gclauncher/servers/`
-(about 100 KB) whose `config.json` points at the shared files, and it keeps its accounts and
-world in a database of its own in the same MongoDB. One of them runs at a time; starting
-another stops the running one first. Removing a further server deletes its folder; its database
-stays.
+**＋ → New server on this PC** asks for a name and two things:
+
+- **Game version** (7.3.0 or 7.2.0). The version of your game folder is preselected. A server only
+  works with a game of the same version; for the other one you need a second game folder, which a
+  [profile](guide.md) can switch to. Each version has its own server files and its own resource
+  pack (about 3 GB), used by all servers of that version.
+- **Accounts and world**: *New, empty* is preselected. Saves already on this PC can be **copied**
+  (the original stays) or **continued** (the same accounts and world, also for several servers).
+  A save that was used with a newer game version cannot be opened by an older server, so it is not
+  offered.
+
+One server runs at a time; starting another stops the running one first. Each server has a small
+folder in `~/.local/share/gclauncher/servers/` with its `config.json` and logs; its save is a
+database of its own in MongoDB. The files of further game versions are in
+`~/.local/share/gclauncher/versions/`.
+
+**Removing** a server asks: *Keep the save* leaves accounts and world for a later server, *Delete
+everything* deletes them for good.
+
+## Updates and upgrades
+
+The launcher does both itself; this also works for releases from before the server had its own
+`ServerUpdate` script. If something is newer, an **Update** button appears in the *This PC* line.
+It (or **☰ → Update local server…**) lists each part, what is installed and what is newer: the
+server, its `data/` folder, the resource pack, and MongoDB and Java where the launcher downloaded
+them. A running local server is stopped for that and started again.
+
+- **Update now** stays within the game version (`v7.3.0-8` → `v7.3.0-9`).
+- **Upgrade to …** moves this server to a newer game version. The window lists what must be there
+  first, because a device with another game version cannot connect: the new game on this PC, and
+  for Android phones the app and the [Android data](#android-game-data) of that version. It is off
+  until the game folder has the new version. A copy of accounts and world is kept first and can be
+  chosen for a new server of the old version. Other servers stay on their version.
+- `config.json`, the save, `plugins/` and keys stay as they are.
+- The old jar and every replaced file go to `backups/<date>-before-<release>/` in the server
+  folder. Each backup holds a jar of about 90 MB; delete old ones when you no longer need them.
+- Files in `data/` that you changed stay; the new version is saved next to them as `<name>.new`.
+- A resource pack you put there yourself (neither cloned nor downloaded by the launcher) is left
+  alone.
 
 ## Android game data
 

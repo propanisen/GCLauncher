@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
 from shiboken6 import isValid
 
 from . import (APP_NAME, PATCH_REPO, __version__, android_mirror, backup, browser_proxy, elevation, exe_icon,
-               java_runtime, local_server, mods, mongodb, news, paths, patch, runner, server, updater, wallpapers)
+               java_runtime, local_server, mods, mongodb, news, paths, patch, runner, saves, server, updater, wallpapers)
 from .config import Config, Server, split_address
 from . import i18n
 from .i18n import N_, tr
@@ -120,6 +120,7 @@ QPushButton#rowbtn {{
     background: rgba(255,255,255,22); color: #ffffff; border: 1px solid rgba(255,255,255,120);
     border-radius: 7px; padding: 2px 12px; font-size: 8.5pt; font-weight: 700;
 }}
+QPushButton#rowbtn[update="true"] {{ background: {ACCENT}; color: #1b1b2b; border-color: {ACCENT}; }}
 QPushButton#rowbtn:hover {{ border-color: {ACCENT}; background: rgba(255,255,255,40); }}
 QPushButton#rowbtn:disabled {{ color: rgba(255,255,255,110); border-color: rgba(255,255,255,50); }}
 QToolButton#round, QToolButton#link {{
@@ -624,6 +625,11 @@ class ProgressRow(QFrame):
         self.bar.setValue(0)
         self.detail.setText(detail)
 
+    def outdated(self, detail: str) -> None:
+        self.bar.setRange(0, 1000)
+        self.bar.setValue(1000)
+        self.detail.setText(f'<span style="color:#f5b83d">⬆ {detail}</span>')
+
     def failed(self, msg: str) -> None:
         self.bar.setRange(0, 1000)
         self.bar.setValue(0)
@@ -978,6 +984,9 @@ class SettingsDialog(QDialog):
         prefix_box.setVisible(runner.needs_proton())
         v.addWidget(prefix_box)
 
+        self.minimize = QCheckBox(tr("Minimize the launcher while the game runs"))
+        v.addWidget(self.minimize)
+
         self._section(v, tr("Account pages"))
         self.browser_redirect = QCheckBox(tr("Open “Register now” and “Forgot password” on the server"))
         v.addWidget(self.browser_redirect)
@@ -1054,14 +1063,10 @@ class SettingsDialog(QDialog):
         v.addLayout(self._with_browse(self.local_dir, folder=True))
         row = QHBoxLayout()
         self.dl_server = QPushButton(tr("Download server"))
-        self.dl_server.setToolTip(tr("Latest release of propanisen/Grasscutter, checksum-verified. "
-                                  "config.json and resources stay."))
-        self.dl_server.clicked.connect(self._download_server)
+        self.dl_server.setToolTip(tr("The server and its resource pack: choose the game version, or update the "
+                                     "server that is selected."))
+        self.dl_server.clicked.connect(self._server_window)
         row.addWidget(self.dl_server)
-        self.dl_res = QPushButton(tr("Download resources"))
-        self.dl_res.setToolTip(tr("The resource pack (about 500 MB to download, 3 GB on disk; needs git)."))
-        self.dl_res.clicked.connect(self._download_resources)
-        row.addWidget(self.dl_res)
         self.dl_mongo = QPushButton(tr("Download MongoDB"))
         self.dl_mongo.setToolTip(tr("MongoDB 8.0 from mongodb.com (about 100 MB), checksum-verified. It "
                                  "runs only while the local server runs, on this PC only."))
@@ -1074,7 +1079,7 @@ class SettingsDialog(QDialog):
         open_dir.clicked.connect(lambda: self.local_dir.text().strip() and open_path(self.local_dir.text().strip()))
         row.addWidget(open_dir)
         open_log = QPushButton(tr("Open server log"))
-        open_log.clicked.connect(lambda: open_path(local_server.log_file(self._local_folder())))
+        open_log.clicked.connect(lambda: open_path(local_server.log_file(self._local_instance().folder)))
         row.addWidget(open_log)
         row.addStretch()
         v.addLayout(row)
@@ -1253,6 +1258,7 @@ class SettingsDialog(QDialog):
         self.game_dir.setText(c.get("game_dir"))
         self.prefix.setText(str(c.prefix))
         self.browser_redirect.setChecked(c.get("browser_redirect") != "0")
+        self.minimize.setChecked(self.work.get("minimize_in_game") == "1")
         self.mods_enabled.setChecked(c.get("mods_enabled") == "1")
         self.mods_loader.setText(c.get("mods_loader_dir"))
         self.mods_loader.setEnabled(self.mods_enabled.isChecked())
@@ -1301,6 +1307,7 @@ class SettingsDialog(QDialog):
         proton = self.proton.currentText().strip()
         c.set("proton", "" if proton == tr(AUTO_PROTON) else proton)  # empty = automatic
         c.set("prefix", self.prefix.text().strip())
+        c.set("minimize_in_game", "1" if self.minimize.isChecked() else "0")
         c.set("browser_redirect", "1" if self.browser_redirect.isChecked() else "0")
         c.set("game_dir", self.game_dir.text().strip())
         c.set("patch_source", self.patch_source.currentData())
@@ -1396,12 +1403,15 @@ class SettingsDialog(QDialog):
         return Path(self.local_dir.text().strip() or local_server.DEFAULT_DIR).expanduser()
 
     def _check_local(self):
-        folder, java = self._local_folder(), self.java.text().strip() or "java"
+        inst, java = self._local_instance(), self.java.text().strip() or "java"
+        folder = inst.files
+        installed = self._has_local()
         self.local_state.setText(tr("Checking…"))
 
         def show(found):
-            jar, issues = found
-            head = tr('Server: {name}').format(name=jar.name) if jar else tr("Server: not downloaded yet")
+            name, issues, new_server, new_resources = found
+            self.dl_server.setText(tr("Update server") if installed else tr("Download server"))
+            head = tr('Server: {name}').format(name=name) if name else tr("Server: not downloaded yet")
             mongo = mongodb.installed_version()
             head += tr(' · MongoDB: {mongo}').format(mongo=mongo) if mongo else ""
             own_java = java_runtime.installed_version()
@@ -1411,12 +1421,25 @@ class SettingsDialog(QDialog):
                 body += (tr('<br>Help: <a href="{SETUP_GUIDE}">server setup guide</a>').format(SETUP_GUIDE=local_server.SETUP_GUIDE))
             else:
                 body = tr("✔ Ready. Start it with ☰ → Start local server.")
+            news = ([tr("Grasscutter server") + ": " + tr("update available: {version}").format(version=new_server)]
+                    if new_server else [])
+            news += [tr("Resource pack") + ": " + tr("update available")] if new_resources else []
+            body += "".join(f'<br><span style="color:#f5b83d">⬆ {n}</span>' for n in news)
             self.local_state.setText(f"{head}<br>{body}")
-        run_bg(lambda: (local_server.find_jar(folder), local_server.problems(folder, java)), show,
-               owner=self)
+        run_bg(lambda: (local_server.server_name(folder), local_server.problems(folder, java),
+                        local_server.server_update(folder, inst.version),
+                        local_server.resources_update(folder, inst.version)),
+               show, owner=self)
+
+    def _local_instance(self) -> local_server.Instance:
+        """The server on this PC the settings show: the one the main window acts on."""
+        return local_server.instance(self._local_folder(), self.main._local_key())
+
+    def _has_local(self) -> bool:
+        return any(s.local_key for s in self.work.servers())
 
     def _run_download(self, work, done_text: str, name: str = N_("Download")):
-        buttons = (self.dl_server, self.dl_res, self.dl_mongo, self.dl_java)
+        buttons = (self.dl_server, self.dl_mongo, self.dl_java)
         for b in buttons:
             b.setEnabled(False)
         self.dl_row.name.setText(tr(name))
@@ -1461,7 +1484,7 @@ class SettingsDialog(QDialog):
                                            tr("Backup (*.zip)"))[0]
         if not dest:
             return
-        folder = self._local_folder()
+        folder = self._local_instance().folder
         self.local_state.setText(tr("Writing the backup…"))
         run_bg(lambda: backup.create(Path(dest), folder),
                lambda p: (self.local_state.setText(tr('✔ Backup saved: {p}').format(p=p)),
@@ -1482,7 +1505,7 @@ class SettingsDialog(QDialog):
             return
         if not ask(self, APP_NAME, tr("Restore the backup from {get}?\n\nIt replaces the local server's accounts and characters. The current database is kept next to it as a copy.").format(get=info.get('created'))):
             return
-        folder = self._local_folder()
+        folder = self._local_instance().folder
         self.local_state.setText(tr("Restoring…"))
         run_bg(lambda: backup.restore(Path(src), folder),
                lambda _m: self.local_state.setText(tr("✔ Backup restored. Start the local server to use it.")),
@@ -1496,15 +1519,20 @@ class SettingsDialog(QDialog):
         self._run_download(lambda: mongodb.download(self.progress.emit, self.tick.emit),
                            tr("MongoDB {result} is ready."), tr("MongoDB 8.0"))
 
-    def _download_server(self):
-        folder = self._local_folder()
-        self._run_download(lambda: local_server.download_server(folder, self.progress.emit, self.tick.emit),
-                           tr("Server {result} is ready in ") + str(folder) + ".", tr("Grasscutter server"))
-
-    def _download_resources(self):
-        folder = self._local_folder()
-        self._run_download(lambda: local_server.download_resources(folder, self.progress.emit, self.tick.emit),
-                           tr("The resource pack is ready."), tr("Resource pack"))
+    def _server_window(self):
+        """The window that makes the first server on this PC, or updates the selected one."""
+        if not self._has_local():
+            self.reject()
+            QTimer.singleShot(0, self.main.new_local_server)
+            return
+        for key, field in (("local_server_dir", self.local_dir), ("java", self.java),
+                           ("game_dir", self.game_dir), ("android_mirror", self.android_mirror)):
+            self.work.set(key, field.text().strip())
+        from .wizard import UpdateLocalServer
+        dlg = UpdateLocalServer(self.main, self.work, self.main._local_key())
+        dlg.exec()
+        dlg.deleteLater()
+        self._check_local()
 
     def _clear_browser_cache(self):
         text = self.game_dir.text().strip()
@@ -1827,13 +1855,21 @@ def _styled(w: QWidget) -> QWidget:
     return w
 
 
+MINIMIZE_AFTER = 5000  # ms after the game was started
+
+
 class MainWindow(QMainWindow):
     progress = Signal(str)  # status text from worker threads (e.g. dwproton download)
+    loader_tick = Signal(object, str)  # XXMI / GIMI being installed: fraction (or None), detail
 
     def __init__(self, cfg: Config):
         super().__init__()
         self.cfg = cfg
         self.proc: subprocess.Popen | None = None
+        self.patch_retry = QTimer(self, interval=30_000, singleShot=True)
+        self.patch_retry.timeout.connect(lambda: self.patch_info or self.load_patch(online=True))
+        self._launching = False  # from the click on Start Game until self.proc is set
+        self._minimized_for_game = False
         self.browser_session: browser_proxy.Session | None = None
         self.local = local_server.LocalServer()
         self.patch_info: patch.PatchInfo | None = None
@@ -1891,6 +1927,8 @@ class MainWindow(QMainWindow):
         self.status_timer = QTimer(self, interval=10_000, timeout=self.refresh_status)
         self.status_timer.start()
         self.refresh_local_state()
+        self.check_local_update()
+        self.update_mod_loader()
         self.refresh_profile_state()
         QTimer.singleShot(400, self._first_run)
         self.proc_timer = QTimer(self, interval=1_000, timeout=self.poll_game)
@@ -2075,6 +2113,14 @@ class MainWindow(QMainWindow):
         local_box.addWidget(self.local_label, 1)
         self.local_label.linkActivated.connect(
             lambda _l: open_path(local_server.log_file(self._local_folder())))
+        self.local_up = QPushButton(tr("Update"), objectName="rowbtn")
+        self.local_up.setProperty("update", "true")
+        self.local_up.setCursor(Qt.PointingHandCursor)
+        self.local_up.clicked.connect(self.update_local_server)
+        self.local_up.hide()
+        local_box.addWidget(self.local_up, 0, Qt.AlignVCenter)
+        self._loader_updating = False
+        self.loader_tick.connect(self._on_loader_tick)
         # Start / stop of the server on this PC, in plain sight next to its state.
         self.local_btn = QPushButton(objectName="rowbtn")
         self.local_btn.setCursor(Qt.PointingHandCursor)
@@ -2166,6 +2212,7 @@ class MainWindow(QMainWindow):
         self.profile_menu = m.addMenu(tr("Profile"))
         m.addAction(tr("Open account page"), self.open_account_page)
         self.act_local = m.addAction(tr("Start local server"), self.toggle_local_server)
+        self.act_local_up = m.addAction(tr("Update local server…"), self.update_local_server)
         m.addAction(tr("Open local server log"), lambda: open_path(local_server.log_file(self._local_folder())))
         m.addSeparator()
         m.addAction(tr("Open game folder"), self.open_game_folder)
@@ -2180,7 +2227,7 @@ class MainWindow(QMainWindow):
         return m
 
     def _update_quick_menu(self):
-        idle = self.proc is None
+        idle = self.proc is None and not self._launching
         for act in (self.act_patch, self.act_restore, self.act_proton, self.act_webcache,
                     self.act_edit_server, self.act_remove_server):
             act.setEnabled(idle)
@@ -2189,6 +2236,7 @@ class MainWindow(QMainWindow):
         self.act_remove_server.setEnabled(idle and has_server)
         gd = self.cfg.game_dir
         self.act_restore.setEnabled(idle and bool(gd) and patch.is_applied(gd))
+        self.act_local_up.setEnabled(idle and any(s.local_key for s in self.cfg.servers()))
         self.act_local.setText(tr("Stop local server") if self.local.running() else tr("Start local server"))
         self.profile_menu.clear()
         active = self.cfg.active_profile()
@@ -2424,7 +2472,7 @@ class MainWindow(QMainWindow):
         m.exec(self.cursor().pos())
 
     def select_server(self, name: str, save: bool = True):
-        if self.proc and name != self.active_name:
+        if (self.proc or self._launching) and name != self.active_name:
             # The running game stays on its server.
             if name in self.tiles:
                 self.tiles[name].setChecked(False)
@@ -2443,6 +2491,7 @@ class MainWindow(QMainWindow):
         self.refresh_header()
         self.refresh_game_state()
         self.refresh_local_state()
+        self.check_local_update()
         if name and st is None:
             self.refresh_status()
 
@@ -2474,20 +2523,58 @@ class MainWindow(QMainWindow):
         srv = self.current_server()
         if not srv:
             return
-        text = tr("Remove '{name}'?").format(name=srv.name)
         if srv.local_key:
-            if self.local.running() and self.local.key == srv.local_key:
-                QMessageBox.information(self, APP_NAME, tr("Stop this server first (☰ → Stop local server)."))
-                return
-            text += (tr("\n\nIt is a server on this PC. Its accounts and world stay in the database, "
-                     "and the shared downloads stay for the other servers."))
-        if ask(self, tr("Remove server"), text):
-            if srv.local_key and srv.local_key != "main":
-                local_server.remove_instance(srv.local_key)
-            self.cfg.remove_server(srv.name)
-            self.cfg.save()
-            self.statuses.pop(srv.name, None)
-            self.reload_servers()
+            self._remove_local(srv)
+        elif ask(self, tr("Remove server"), tr("Remove '{name}'?").format(name=srv.name)):
+            self._forget_server(srv)
+
+    def _forget_server(self, srv: Server):
+        self.cfg.remove_server(srv.name)
+        self.cfg.save()
+        self.statuses.pop(srv.name, None)
+        self.reload_servers()
+
+    def _remove_local(self, srv: Server):
+        """A server on this PC: from the list only, or with its accounts and world."""
+        if self.local.running() and self.local.key == srv.local_key:
+            QMessageBox.information(self, APP_NAME, tr("Stop this server first (☰ → Stop local server)."))
+            return
+        base = self._local_base()
+        inst = local_server.instance(base, srv.local_key)
+        others = [local_server.instance(base, s.local_key) for s in self.cfg.servers()
+                  if s.local_key and s.name != srv.name]
+        shared = any(o.database == inst.database for o in others)
+        box = QMessageBox(QMessageBox.Question, tr("Remove server"), tr("Remove '{name}'?").format(name=srv.name),
+                          parent=self)
+        box.setInformativeText(
+            tr("Another server on this PC uses the same accounts and world, so they stay.") if shared else
+            tr("“Keep the save”: accounts and world stay on this PC and can be chosen for a new server.\n\n"
+               "“Delete everything”: accounts and world are deleted for good."))
+        keep = box.addButton(tr("Remove") if shared else tr("Keep the save"), QMessageBox.AcceptRole)
+        wipe = None if shared else box.addButton(tr("Delete everything"), QMessageBox.DestructiveRole)
+        cancel = box.addButton(tr("Cancel"), QMessageBox.RejectRole)
+        box.setDefaultButton(keep)
+        box.setEscapeButton(cancel)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is not keep and (wipe is None or clicked is not wipe):
+            return
+        if clicked is keep:
+            if not saves.records().get(inst.database, {}).get("version"):
+                saves.note(inst.database, name=srv.name, version=inst.version)
+            local_server.remove_instance(srv.local_key)
+            self._forget_server(srv)
+            return
+
+        def work():
+            saves.delete(inst.database)
+            local_server.remove_instance(srv.local_key)
+            if all(o.files != inst.files for o in others):
+                local_server.remove_files(inst.files)
+        self.play_hint.setText(tr("Deleting {name}…").format(name=srv.name))
+        run_bg(work, lambda _r: (self._forget_server(srv),
+                                 self.play_hint.setText(tr("{name} was deleted.").format(name=srv.name))),
+               lambda m: self.play_hint.setText(f"✘ {m}"), owner=self)
 
     def current_server(self) -> Server | None:
         return self.cfg.server(self.active_name) if self.active_name else None
@@ -2504,7 +2591,8 @@ class MainWindow(QMainWindow):
                 # Every server on this PC answers on 127.0.0.1:8088; only the running one is up.
                 self._show_status(srv.name, server.Status(False, error="stopped"))
                 continue
-            run_bg(lambda s=srv: server.probe(s), lambda st, n=srv.name: self._show_status(n, st),
+            # Asked twice before it counts as offline: one lost answer must not block Start Game.
+            run_bg(lambda s=srv: st if (st := server.probe(s)).online else server.probe(s), lambda st, n=srv.name: self._show_status(n, st),
                    owner=self)
 
     def _show_status(self, name: str, st: server.Status):
@@ -2567,8 +2655,34 @@ class MainWindow(QMainWindow):
             return
         run_bg(lambda: mods.loader_state(loader, online), self._show_mods_state, owner=self)
 
+    def update_mod_loader(self):
+        """At launcher start: bring XXMI and GIMI up to date in the background."""
+        loader = self.cfg.get("mods_loader_dir") if self.cfg.get("mods_enabled") == "1" else ""
+        if not loader or self.proc or self._loader_updating:
+            return
+        self._loader_updating = True
+        prefix = self.cfg.prefix
+
+        def work():
+            if runner.game_active(prefix):
+                return []  # left running by an earlier launcher: its files are in use
+            return mods.update_packages(loader, self.loader_tick.emit)
+
+        def done(_result):
+            self._loader_updating = False
+            self.refresh_mods_state()
+
+        def failed(msg):
+            mods.log(f"package update skipped: {msg}")  # the installed copy still works
+            done(None)
+        run_bg(work, done, failed, owner=self)
+
+    def _on_loader_tick(self, fraction, _detail):
+        percent = f" · {fraction:.0%}" if fraction is not None else ""
+        self.mods_label.setText(tr("⬇ installing {name}{percent}").format(name="GIMI / XXMI", percent=percent))
+
     def _show_mods_state(self, st):
-        if self.cfg.get("mods_enabled") != "1":
+        if self.cfg.get("mods_enabled") != "1" or self._loader_updating and st.updates:
             return
         from .mods_ui import job
         if job().running:
@@ -2662,7 +2776,7 @@ class MainWindow(QMainWindow):
             self.open_wizard()
 
     def open_wizard(self):
-        if self.proc:
+        if self.proc or self._launching:
             return
         from .wizard import SetupWizard
         dlg = SetupWizard(self, Config())
@@ -2688,7 +2802,7 @@ class MainWindow(QMainWindow):
         open_url(f"{srv.base_url}/account?lang={i18n.current()}")
 
     def switch_profile(self, name: str):
-        if self.proc:
+        if self.proc or self._launching:
             return
         self.cfg.switch_profile(name)
         self.cfg.save()
@@ -2716,6 +2830,9 @@ class MainWindow(QMainWindow):
     def _local_folder(self) -> Path:
         return local_server.instance_folder(self._local_base(), self._local_key())
 
+    def _local_instance(self) -> local_server.Instance:
+        return local_server.instance(self._local_base(), self._local_key())
+
     def _local_name(self, key: str) -> str:
         return next((s.name for s in self.cfg.servers() if s.local_key == key), "local server")
 
@@ -2728,7 +2845,8 @@ class MainWindow(QMainWindow):
         for w in (self.local_row, self._row_keys[self.local_label]):
             w.setVisible(show)
         key = self.local.key if running else self._local_key()
-        name = html.escape(self._local_name(key))
+        version = local_server.instance(self._local_base(), key).version
+        name = html.escape(self._local_name(key) + (f" · {version}" if version else ""))
         self.local_btn.setEnabled(not self._local_stopping)
         if self._local_stopping:
             self.local_label.setText(tr('<span style="color:#f5b83d">●</span> {name} is stopping…').format(name=name))
@@ -2751,6 +2869,49 @@ class MainWindow(QMainWindow):
         else:
             self.local_label.setText(tr('<span style="color:#9aa0b0">●</span> {name} stopped').format(name=name))
             self.local_btn.setText(tr("Start"))
+
+    def check_local_update(self):
+        """Look for a newer server release or resource pack for the server on this PC."""
+        if not any(s.local_key for s in self.cfg.servers()):
+            self.local_up.hide()
+            return
+        inst = self._local_instance()
+
+        def show(found):
+            if inst.key != self._local_key():
+                return  # another server was selected meanwhile
+            tag, resources, upgrade = found
+            self.local_up.setVisible(bool(tag or resources or upgrade))
+            self.local_up.setText(tr("Update") if tag or resources else tr("Upgrade"))
+            # An upgrade is only a note (it needs a new game first), so it has the plain look.
+            self.local_up.setProperty("update", "true" if tag or resources else "false")
+            self.local_up.style().unpolish(self.local_up)
+            self.local_up.style().polish(self.local_up)
+            self.local_up.setToolTip("\n".join(
+                ([tr("Grasscutter server") + ": " + tag] if tag else [])
+                + ([tr("Resource pack") + ": " + tr("update available")] if resources else [])
+                + ([tr("Upgrade to game version {version} available").format(version=upgrade)] if upgrade else [])))
+        run_bg(lambda: (local_server.server_update(inst.files, inst.version),
+                        local_server.resources_update(inst.files, inst.version),
+                        local_server.upgrade_version(inst.files)), show, owner=self)
+
+    def update_local_server(self):
+        if self.proc or self._launching:
+            QMessageBox.information(self, APP_NAME, tr("Close the game first."))
+            return
+        if self._local_since is not None or self._local_stopping:
+            return  # wait until it has started or stopped
+        from .wizard import UpdateLocalServer
+        dlg = UpdateLocalServer(self, self.cfg, self._local_key())
+        self.dimmer.raise_()
+        self.dimmer.show()
+        try:
+            dlg.exec()
+        finally:
+            self.dimmer.hide()
+            dlg.deleteLater()
+        self.refresh_local_state()
+        self.check_local_update()
 
     def _watch_local(self):
         """Every second while the local server starts: show its progress, and ask it as soon as
@@ -2786,8 +2947,11 @@ class MainWindow(QMainWindow):
             self.start_local_server()
 
     def start_local_server(self, key: str = "", quiet: bool = False):
-        if self.proc:
+        if self.proc or self._launching:
             QMessageBox.information(self, APP_NAME, tr("Close the game first."))
+            return
+        if not any(s.local_key for s in self.cfg.servers()):
+            self.new_local_server()  # nothing to start: never bring back a removed one by itself
             return
         key = key or self._local_key()
         if self.local.running():
@@ -2800,6 +2964,7 @@ class MainWindow(QMainWindow):
             run_bg(self.local.stop, lambda _r: self.start_local_server(key, quiet), owner=self)
             return
         folder = self._local_base()
+        files = local_server.instance(folder, key).files
         java = self.cfg.get("java") or "java"
         mirror = self.cfg.get("android_mirror")
 
@@ -2818,7 +2983,7 @@ class MainWindow(QMainWindow):
                     self.open_settings("Local server")
                 return
             try:
-                self.local.start(folder, java, mirror, key)
+                self.local.start(folder, java, mirror, key, self._local_name(key))
             except local_server.LocalServerError as e:
                 self.play_hint.setText(tr('Local server: {e}').format(e=e))
                 return
@@ -2831,7 +2996,7 @@ class MainWindow(QMainWindow):
                                    "Start Game turns on once it answers."))
             self.refresh_local_state()
             self.update_play_state()
-        run_bg(lambda: local_server.problems(folder, java), checked, owner=self)
+        run_bg(lambda: local_server.problems(files, java), checked, owner=self)
 
     def _use_local_server(self, key: str = "main"):
         """Select the entry of local server `key`, adding it the first time."""
@@ -2848,7 +3013,7 @@ class MainWindow(QMainWindow):
         self.refresh_status()
 
     def new_local_server(self):
-        if self.proc:
+        if self.proc or self._launching:
             return
         from .wizard import NewLocalServer
         dlg = NewLocalServer(self, self.cfg, {s.name for s in self.cfg.servers()})
@@ -2859,15 +3024,10 @@ class MainWindow(QMainWindow):
         finally:
             self.dimmer.hide()
             dlg.deleteLater()
+        self.check_local_update()  # the dialog may have installed one, also when cancelled
         if not ok:
             return
-        name = dlg.value()
-        has_main = any(s.local_key == "main" for s in self.cfg.servers())
-        try:
-            key = local_server.create_instance(self._local_base(), name) if has_main else "main"
-        except (OSError, local_server.LocalServerError) as e:
-            QMessageBox.warning(self, APP_NAME, tr('Could not create the server: {e}').format(e=e))
-            return
+        name, key = dlg.value(), dlg.key
         self.cfg.save_server(Server(name, "127.0.0.1", local_server.DISPATCH_PORT, key))
         self.cfg.set("active_server", name)
         self.cfg.save()
@@ -2876,7 +3036,7 @@ class MainWindow(QMainWindow):
         self.play_hint.setText(tr('{name} is ready. Press Start server to run it.').format(name=name))
 
     def stop_local_server(self):
-        if self.proc:
+        if self.proc or self._launching:
             QMessageBox.information(self, APP_NAME, tr("Close the game before stopping the local server."))
             return
         self.play_hint.setText(tr("Stopping the local server…"))
@@ -2949,13 +3109,16 @@ class MainWindow(QMainWindow):
     def _patch_failed(self, msg: str):
         self.patch_info = None
         hint = tr(" — build ext.dll (docs/build-patch.md) and set it under Settings → Patch")
-        self.patch_label.setText(f"✘ {msg}{hint if self.cfg.get('patch_source') == 'release' else ''}")
+        release = self.cfg.get("patch_source") == "release"
+        self.patch_label.setText(f"✘ {msg}{hint if release else ''}")
         self.update_play_state()
+        if release:  # e.g. no internet yet: without a patch Start Game stays off, so try again
+            self.patch_retry.start()
 
     # -- launch ------------------------------------------------------------------
     def update_play_state(self):
         """Pick what the big button does: start the game, or lead the user to what is missing."""
-        if self.proc:
+        if self.proc or self._launching:
             return
         self._launch_action = None
         if not self.current_server():
@@ -3005,6 +3168,8 @@ class MainWindow(QMainWindow):
         self.busy.setVisible(busy)
 
     def start_game(self):
+        if self.proc or self._launching:
+            return
         srv, gd = self.current_server(), self.cfg.game_dir
         exe = patch.find_game_exe(gd)
         if not (srv and gd and exe and self.patch_info) or self.server_online is False:
@@ -3014,6 +3179,8 @@ class MainWindow(QMainWindow):
                 "{name} uses HTTPS, which needs client patch v0.3.0 or newer. Update it with "
                 "☰ → Update patch now.").format(name=srv.name))
             return
+        # The server check every 10 s must not turn the button back on until the game runs.
+        self._launching = True
         self.play.setEnabled(False)
         self.play.setText(tr("Starting…"))
         self._set_busy(True)
@@ -3025,12 +3192,8 @@ class MainWindow(QMainWindow):
 
         def prepare():
             if mods_loader:
-                # Keep GIMI and XXMI's libraries current; an older copy still works if this fails.
-                self.progress.emit(tr("Checking GIMI for updates…"))
-                try:
-                    mods.update_packages(mods_loader)
-                except Exception as e:  # noqa: BLE001
-                    mods.log(f"package update skipped: {e}")
+                with mods.LOADER_LOCK:  # an update begun at launcher start finishes first
+                    pass
             if not runner.needs_proton():
                 return ""
             proton = chosen or runner.ensure_dwproton(progress=self.progress.emit)
@@ -3068,6 +3231,7 @@ class MainWindow(QMainWindow):
             run_bg(lambda: session.close())
 
     def _do_launch(self, srv, gd, exe, proton):
+        self._launching = False  # nothing else runs in this thread until self.proc is set
         note = ""
         elevated = elevation.needs_admin(gd)
         via = None
@@ -3107,17 +3271,46 @@ class MainWindow(QMainWindow):
                 # The started process may hand over to a second game process and exit.
                 self.proc = runner.FollowGame(self.proc, exe.name)
         except Exception as e:  # noqa: BLE001
+            if self.proc:  # the game runs; only something around it failed
+                browser_proxy.log(f"after the game start: {e!r}")
+                self._game_started(srv, note)
+                return
             if not elevation.needs_admin(gd):
                 patch.restore(gd)
             self._stop_browser_redirect()
             self._launch_failed(str(e))
             return
+        self._game_started(srv, note)
+
+    def _game_started(self, srv, note: str):
         self._set_busy(False)
+        self.play.setEnabled(False)
         self.play.setText(tr("Running"))
         self.play_hint.setText(tr('Connected to {name} · log: {GAME_LOG}{note}').format(name=srv.name, GAME_LOG=paths.GAME_LOG, note=note))
         self.proc_timer.start()
+        if self.cfg.get("minimize_in_game") == "1":
+            QTimer.singleShot(MINIMIZE_AFTER, self, lambda proc=self.proc: self._minimize_for_game(proc))
+
+    def _minimize_for_game(self, proc):
+        """A few seconds after the start, so a start that fails at once stays in view."""
+        if self.proc is proc and proc.poll() is None and QApplication.activeModalWidget() is None:
+            self._minimized_for_game = True
+            self.showMinimized()
+
+    def _show_after_game(self):
+        if not self._minimized_for_game:
+            return
+        self._minimized_for_game = False
+        if self.isActiveWindow():
+            return  # the user brought it back already
+        if QApplication.platformName().startswith("wayland"):
+            self.hide()  # Wayland cannot undo minimizing; a newly shown window does appear
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
 
     def _launch_failed(self, msg: str):
+        self._launching = False
         self._set_busy(False)
         self.update_play_state()
         QMessageBox.critical(self, APP_NAME, msg)
@@ -3128,9 +3321,10 @@ class MainWindow(QMainWindow):
             self.proc = None
             self.proc_timer.stop()
             self._set_busy(False)
+            self._show_after_game()
             try:
                 restored = self._restore(self.cfg.game_dir) if self.cfg.game_dir else False
-            except elevation.ElevationError:
+            except (elevation.ElevationError, OSError):
                 restored = False
             self._stop_browser_redirect()
             if os.name == "nt" and self.session_via is not None:
@@ -3164,7 +3358,7 @@ class MainWindow(QMainWindow):
             dlg.deleteLater()
 
     def open_settings(self, page: str = "General"):
-        if self.proc:
+        if self.proc or self._launching:
             QMessageBox.information(self, APP_NAME, tr("Close the game before changing settings."))
             return
         dlg = SettingsDialog(self, self.cfg, page)
@@ -3203,6 +3397,7 @@ class MainWindow(QMainWindow):
     def _reload_all(self, background: bool = True):
         self.mods_btn.setVisible(self.cfg.get("mods_enabled") == "1")
         self.refresh_mods_state()
+        self.update_mod_loader()  # mods may just have been turned on
         accent = self.cfg.get("accent")
         app = QApplication.instance()
         app.setProperty("accent", accent)
@@ -3215,6 +3410,7 @@ class MainWindow(QMainWindow):
         self.load_patch(online=True)  # the game folder, and with it the patch release, may have changed
         self.refresh_profile_state()
         self.refresh_local_state()
+        self.check_local_update()
         self.refresh_header()
 
     def closeEvent(self, e):  # noqa: N802
