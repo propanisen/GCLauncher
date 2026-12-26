@@ -67,6 +67,17 @@ Filename: "{app}\GCLauncher.exe"; Description: "{cm:LaunchProgram,GCLauncher}"; 
 Filename: "{app}\GCLauncher.exe"; Flags: nowait; Check: IsSelfUpdate
 
 [Code]
+function SetEnvironmentVariable(Name, Value: String): Boolean;
+  external 'SetEnvironmentVariableW@kernel32.dll stdcall';
+
+{ Launchers up to 0.11.3 start this setup with the variables of their own one-file exe, and the
+  new GCLauncher.exe would look for Python in their deleted temporary folder. }
+function InitializeSetup: Boolean;
+begin
+  SetEnvironmentVariable('PYINSTALLER_RESET_ENVIRONMENT', '1');
+  Result := True;
+end;
+
 function IsSelfUpdate: Boolean;
 begin
   Result := WizardSilent and (ExpandConstant('{param:UPDATE|0}') = '1');

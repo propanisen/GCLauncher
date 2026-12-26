@@ -1258,7 +1258,7 @@ class SettingsDialog(QDialog):
         self.game_dir.setText(c.get("game_dir"))
         self.prefix.setText(str(c.prefix))
         self.browser_redirect.setChecked(c.get("browser_redirect") != "0")
-        self.minimize.setChecked(self.work.get("minimize_in_game") == "1")
+        self.minimize.setChecked(self.work.get("minimize_while_playing") == "1")
         self.mods_enabled.setChecked(c.get("mods_enabled") == "1")
         self.mods_loader.setText(c.get("mods_loader_dir"))
         self.mods_loader.setEnabled(self.mods_enabled.isChecked())
@@ -1307,7 +1307,7 @@ class SettingsDialog(QDialog):
         proton = self.proton.currentText().strip()
         c.set("proton", "" if proton == tr(AUTO_PROTON) else proton)  # empty = automatic
         c.set("prefix", self.prefix.text().strip())
-        c.set("minimize_in_game", "1" if self.minimize.isChecked() else "0")
+        c.set("minimize_while_playing", "1" if self.minimize.isChecked() else "0")
         c.set("browser_redirect", "1" if self.browser_redirect.isChecked() else "0")
         c.set("game_dir", self.game_dir.text().strip())
         c.set("patch_source", self.patch_source.currentData())
@@ -1855,6 +1855,7 @@ def _styled(w: QWidget) -> QWidget:
     return w
 
 
+SLOW_PROBE = 10.0  # seconds for the second try: a server far away or behind a VPN
 MINIMIZE_AFTER = 5000  # ms after the game was started
 
 
@@ -2592,7 +2593,7 @@ class MainWindow(QMainWindow):
                 self._show_status(srv.name, server.Status(False, error="stopped"))
                 continue
             # Asked twice before it counts as offline: one lost answer must not block Start Game.
-            run_bg(lambda s=srv: st if (st := server.probe(s)).online else server.probe(s), lambda st, n=srv.name: self._show_status(n, st),
+            run_bg(lambda s=srv: st if (st := server.probe(s)).online else server.probe(s, SLOW_PROBE), lambda st, n=srv.name: self._show_status(n, st),
                    owner=self)
 
     def _show_status(self, name: str, st: server.Status):
@@ -3288,7 +3289,7 @@ class MainWindow(QMainWindow):
         self.play.setText(tr("Running"))
         self.play_hint.setText(tr('Connected to {name} · log: {GAME_LOG}{note}').format(name=srv.name, GAME_LOG=paths.GAME_LOG, note=note))
         self.proc_timer.start()
-        if self.cfg.get("minimize_in_game") == "1":
+        if self.cfg.get("minimize_while_playing") == "1":
             QTimer.singleShot(MINIMIZE_AFTER, self, lambda proc=self.proc: self._minimize_for_game(proc))
 
     def _minimize_for_game(self, proc):

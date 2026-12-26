@@ -227,8 +227,23 @@ def relaunch() -> None:
     cmd = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, "-m", "gclauncher"]
     extra = ({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt"
              else {"start_new_session": True})
-    subprocess.Popen(cmd, close_fds=True, stdin=subprocess.DEVNULL,
+    subprocess.Popen(cmd, env=_fresh_start_env(), close_fds=True, stdin=subprocess.DEVNULL,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **extra)
+
+
+def _fresh_start_env() -> dict[str, str]:
+    """The environment for a new, independent launcher.
+
+    The one-file exe (PyInstaller) hands its temporary folder down to everything it starts. The
+    updated exe would take itself for a child of the closing launcher and look for its Python in
+    that folder, which is gone by then ("Failed to load Python DLL").
+    """
+    from .elevation import _clean_child_env
+
+    env = _clean_child_env({k: v for k, v in os.environ.items() if k not in _APPIMAGE_ENV})
+    if os.name == "nt":
+        env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    return env
 
 
 def start_detached(build: Path) -> None:
@@ -239,7 +254,7 @@ def start_detached(build: Path) -> None:
     """
     import subprocess
 
-    env = {k: v for k, v in os.environ.items() if k not in _APPIMAGE_ENV}
+    env = _fresh_start_env()
     if os.name == "nt" and build.name.lower().endswith(".exe") and "setup" in build.name.lower():
         subprocess.Popen([str(build), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART",
                           "/CURRENTUSER", "/UPDATE=1"], env=env, close_fds=True,
