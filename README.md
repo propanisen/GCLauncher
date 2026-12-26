@@ -2,21 +2,11 @@
 
 # GCLauncher
 
-**A launcher for Grasscutter-based private servers of the anime game with the emergency food, for Linux and Windows.**
+**The launcher for [Grasscutter 7.3.0](https://github.com/propanisen/Grasscutter), for Linux and Windows.**
 
-Pick a server, press play. GCLauncher starts the game (through Proton on Linux, directly on
-Windows), swaps in the client patch for the duration of a session, and restores the original
-files afterwards — your game folder is never left modified.
-
-**Works with the anime game 7.3.0 and 7.2.0.** The launcher reads your client's version, warns if
-it does not match the server's, and fetches the client patch release made for that version
-(v0.3.0 for 7.2.0, the newest one for 7.3.0). Like the server, it follows 7.3.0 for now and only
-every second or third game version after it. **Back up your game folder**: the official launcher
-updates the game, and a newer client cannot connect.
+Pick a server, press play. Your game folder is never left modified.
 
 <img src="docs/screenshot.png" width="760" alt="GCLauncher main window">
-<br>
-<img src="docs/settings.png" width="560" alt="GCLauncher settings">
 
 </div>
 
@@ -46,11 +36,12 @@ updates the game, and a newer client cannot connect.
   [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher) (`umu-run`). dwproton is
   downloaded if it is missing.
 - **Windows:** Windows 10 or 11 (64-bit), nothing else to install.
-- The files of the **anime game 7.3.0** (or 7.2.0), the folder with `GenshinImpact.exe`. The launcher does not
-  download the game.
-- A Grasscutter-based server for the same version, such as
-  [propanisen/Grasscutter](https://github.com/propanisen/Grasscutter) or
-  [AstaPS](https://github.com/MeChen618/AstaPS). The launcher can also set one up on this PC.
+- The files of the **anime game 7.3.0** (or 7.2.0), the folder with `GenshinImpact.exe`. The launcher
+  does not download the game. **Keep a backup of this folder**: the official launcher updates the
+  game, and a newer client cannot connect.
+- [propanisen/Grasscutter](https://github.com/propanisen/Grasscutter) for the same version. The launcher
+  can also set it up on this PC. It is made and tested for this server only; others may work, but are
+  not supported.
 
 ## Install
 
@@ -101,9 +92,6 @@ together, keeps the swap temporary, and never stores anything server-specific in
 
 ## Credits
 
-- [Grasscutter](https://github.com/Grasscutters/Grasscutter) and its forks
-  [propanisen/Grasscutter](https://github.com/propanisen/Grasscutter) and
-  [AstaPS](https://github.com/MeChen618/AstaPS) — the server.
 - [hk4e-patch-universal](https://github.com/propanisen/hk4e-patch-universal), continued from
   work by [xeondev](https://git.xeondev.com/reversedrooms/hk4e-patch), oureveryday, KitsukiDev
   and capyb2222 — the client patch.

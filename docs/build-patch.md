@@ -53,7 +53,7 @@ GCLauncher shows the DLL's SHA-256 so you can confirm it matches the patch repo'
 
 ## Keys for custom servers
 
-The patch embeds the default Grasscutter RSA keys, which fit almost every server
-(AstaPS included). If your server uses custom keys, drop the matching files next to
+The patch embeds the default Grasscutter RSA keys, which this server uses.
+If you changed the keys of your server, drop the matching files next to
 `GenshinImpact.exe` instead of rebuilding — see the patch repo's README
 (`hk4e-patch-server_public_key.bin`, `hk4e-patch-sdk_public_key.xml`).
