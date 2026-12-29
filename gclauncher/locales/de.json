@@ -545,5 +545,12 @@
  "Downloading .NET 8…": ".NET 8 wird heruntergeladen…",
  "max. {fps} FPS": "max. {fps} FPS",
  "Game closed": "Spiel beendet",
- "Above 60 FPS: turn V-Sync off in the game": "Über 60 FPS: V-Sync im Spiel ausschalten"
+ "Above 60 FPS: turn V-Sync off in the game": "Über 60 FPS: V-Sync im Spiel ausschalten",
+ "<span style=\"color:#7ee2a0\">✔ Hotfix of the Windows game</span> · Windows PCs download it from {url}": "<span style=\"color:#7ee2a0\">✔ Hotfix des Windows-Spiels</span> · Windows-PCs laden ihn von {url}",
+ "Windows hotfix (optional)": "Windows-Hotfix (optional)",
+ "Extra data the official servers hand out after a release (about 750 MB). The server runs without it, and so far it fixed no known bug. To get it, as long as the official servers run this game version: start the game once without the patch and mods, log in to the official server and wait for the download. Close the game, then click the button: other players get the data from this PC.": "Zusatzdaten, die die offiziellen Server nach einer Veröffentlichung verteilen (etwa 750 MB). Der Server läuft auch ohne sie, und bisher haben sie keinen bekannten Fehler behoben. So bekommst du sie, solange die offiziellen Server diese Spielversion anbieten: Starte das Spiel einmal ohne Patch und Mods, melde dich beim offiziellen Server an und warte den Download ab. Beende das Spiel und klicke dann auf die Schaltfläche: Andere Spieler erhalten die Daten von diesem PC.",
+ "Share the hotfix": "Hotfix bereitstellen",
+ "The game folder holds no finished hotfix download. Follow the steps above first.": "Im Spielordner liegt kein abgeschlossener Hotfix-Download. Führe zuerst die Schritte oben aus.",
+ "✔ On: players get the hotfix for {version} from this PC once the local server has been started again.": "✔ Ein: Nach dem nächsten Start des lokalen Servers erhalten Spieler den Hotfix für {version} von diesem PC.",
+ "The hotfix is for game version {game}, the local server for {server}.": "Der Hotfix ist für Spielversion {game}, der lokale Server für {server}."
 }

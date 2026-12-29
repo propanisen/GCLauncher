@@ -538,5 +538,12 @@
  "Downloading .NET 8…": "Mengunduh .NET 8…",
  "max. {fps} FPS": "maks. {fps} FPS",
  "Game closed": "Game ditutup",
- "Above 60 FPS: turn V-Sync off in the game": "Di atas 60 FPS: matikan V-Sync di game"
+ "Above 60 FPS: turn V-Sync off in the game": "Di atas 60 FPS: matikan V-Sync di game",
+ "<span style=\"color:#7ee2a0\">✔ Hotfix of the Windows game</span> · Windows PCs download it from {url}": "<span style=\"color:#7ee2a0\">✔ Hotfix game Windows</span> · PC Windows mengunduhnya dari {url}",
+ "Windows hotfix (optional)": "Hotfix Windows (opsional)",
+ "Extra data the official servers hand out after a release (about 750 MB). The server runs without it, and so far it fixed no known bug. To get it, as long as the official servers run this game version: start the game once without the patch and mods, log in to the official server and wait for the download. Close the game, then click the button: other players get the data from this PC.": "Data tambahan yang dibagikan server resmi setelah rilis (sekitar 750 MB). Server tetap berjalan tanpanya, dan sejauh ini data tersebut belum memperbaiki bug yang diketahui. Cara mendapatkannya, selama server resmi masih menjalankan versi game ini: jalankan game sekali tanpa patch dan mod, masuk ke server resmi, lalu tunggu unduhan selesai. Tutup game, lalu klik tombolnya: pemain lain menerima data dari PC ini.",
+ "Share the hotfix": "Bagikan hotfix",
+ "The game folder holds no finished hotfix download. Follow the steps above first.": "Folder game tidak berisi unduhan hotfix yang selesai. Ikuti langkah di atas terlebih dahulu.",
+ "✔ On: players get the hotfix for {version} from this PC once the local server has been started again.": "✔ Aktif: pemain menerima hotfix untuk {version} dari PC ini setelah server lokal dijalankan lagi.",
+ "The hotfix is for game version {game}, the local server for {server}.": "Hotfix ini untuk versi game {game}, server lokal untuk {server}."
 }

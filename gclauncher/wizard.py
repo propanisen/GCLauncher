@@ -885,7 +885,7 @@ class SetupWizard(QDialog):
                 result = self._android_result
                 if result is None or result.folder != folder:
                     return tr("Checking…")
-                if not result.is_mirror:
+                if not (result.is_mirror or result.windows):
                     return tr("Choose a folder with the Android game data")
         elif i == PATCH:
             if self.patch_file_btn.isChecked():

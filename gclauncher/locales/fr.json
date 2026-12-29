@@ -558,5 +558,12 @@
  "Downloading .NET 8…": "Téléchargement de .NET 8…",
  "max. {fps} FPS": "max. {fps} FPS",
  "Game closed": "Jeu fermé",
- "Above 60 FPS: turn V-Sync off in the game": "Au-delà de 60 FPS : désactivez V-Sync dans le jeu"
+ "Above 60 FPS: turn V-Sync off in the game": "Au-delà de 60 FPS : désactivez V-Sync dans le jeu",
+ "<span style=\"color:#7ee2a0\">✔ Hotfix of the Windows game</span> · Windows PCs download it from {url}": "<span style=\"color:#7ee2a0\">✔ Correctif du jeu Windows</span> · les PC Windows le téléchargent depuis {url}",
+ "Windows hotfix (optional)": "Correctif Windows (facultatif)",
+ "Extra data the official servers hand out after a release (about 750 MB). The server runs without it, and so far it fixed no known bug. To get it, as long as the official servers run this game version: start the game once without the patch and mods, log in to the official server and wait for the download. Close the game, then click the button: other players get the data from this PC.": "Données supplémentaires distribuées par les serveurs officiels après une sortie (environ 750 Mo). Le serveur fonctionne sans elles et, jusqu'ici, elles n'ont corrigé aucun bug connu. Pour les obtenir, tant que les serveurs officiels utilisent cette version du jeu : lancez le jeu une fois sans le patch ni les mods, connectez-vous au serveur officiel et attendez la fin du téléchargement. Fermez le jeu, puis cliquez sur le bouton : les autres joueurs reçoivent les données depuis ce PC.",
+ "Share the hotfix": "Partager le correctif",
+ "The game folder holds no finished hotfix download. Follow the steps above first.": "Le dossier du jeu ne contient aucun téléchargement terminé du correctif. Suivez d'abord les étapes ci-dessus.",
+ "✔ On: players get the hotfix for {version} from this PC once the local server has been started again.": "✔ Activé : les joueurs recevront le correctif pour {version} depuis ce PC après le prochain démarrage du serveur local.",
+ "The hotfix is for game version {game}, the local server for {server}.": "Le correctif est destiné à la version {game} du jeu, le serveur local à la version {server}."
 }

@@ -561,5 +561,12 @@
  "Downloading .NET 8…": "กำลังดาวน์โหลด .NET 8…",
  "max. {fps} FPS": "สูงสุด {fps} FPS",
  "Game closed": "ปิดเกมแล้ว",
- "Above 60 FPS: turn V-Sync off in the game": "เกิน 60 FPS: ปิด V-Sync ในเกม"
+ "Above 60 FPS: turn V-Sync off in the game": "เกิน 60 FPS: ปิด V-Sync ในเกม",
+ "<span style=\"color:#7ee2a0\">✔ Hotfix of the Windows game</span> · Windows PCs download it from {url}": "<span style=\"color:#7ee2a0\">✔ ฮอตฟิกซ์ของเกม Windows</span> · พีซี Windows ดาวน์โหลดจาก {url}",
+ "Windows hotfix (optional)": "ฮอตฟิกซ์ Windows (ไม่บังคับ)",
+ "Extra data the official servers hand out after a release (about 750 MB). The server runs without it, and so far it fixed no known bug. To get it, as long as the official servers run this game version: start the game once without the patch and mods, log in to the official server and wait for the download. Close the game, then click the button: other players get the data from this PC.": "ข้อมูลเพิ่มเติมที่เซิร์ฟเวอร์ทางการแจกจ่ายหลังออกเวอร์ชัน (ประมาณ 750 MB) เซิร์ฟเวอร์ทำงานได้โดยไม่ต้องมีข้อมูลนี้ และจนถึงตอนนี้ยังไม่เคยแก้บั๊กที่ทราบ วิธีรับข้อมูลขณะที่เซิร์ฟเวอร์ทางการยังใช้เวอร์ชันเกมนี้: เปิดเกมหนึ่งครั้งโดยไม่ใช้แพตช์และม็อด เข้าสู่ระบบเซิร์ฟเวอร์ทางการแล้วรอให้ดาวน์โหลดเสร็จ ปิดเกมแล้วคลิกปุ่ม ผู้เล่นคนอื่นจะได้รับข้อมูลจากพีซีเครื่องนี้",
+ "Share the hotfix": "แชร์ฮอตฟิกซ์",
+ "The game folder holds no finished hotfix download. Follow the steps above first.": "ไม่พบการดาวน์โหลดฮอตฟิกซ์ที่เสร็จสมบูรณ์ในโฟลเดอร์เกม โปรดทำตามขั้นตอนด้านบนก่อน",
+ "✔ On: players get the hotfix for {version} from this PC once the local server has been started again.": "✔ เปิด: ผู้เล่นจะได้รับฮอตฟิกซ์สำหรับ {version} จากพีซีเครื่องนี้หลังเริ่มเซิร์ฟเวอร์ในเครื่องครั้งถัดไป",
+ "The hotfix is for game version {game}, the local server for {server}.": "ฮอตฟิกซ์สำหรับเกมเวอร์ชัน {game} แต่เซิร์ฟเวอร์ในเครื่องสำหรับ {server}"
 }

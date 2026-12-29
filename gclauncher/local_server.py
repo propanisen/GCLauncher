@@ -20,7 +20,7 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import archives, java_runtime, mongodb, paths, saves, updater
+from . import archives, java_runtime, mongodb, paths, saves, updater, windows_hotfix
 from .i18n import tr
 
 SERVER_REPO = "propanisen/Grasscutter"
@@ -500,6 +500,7 @@ def _unzip_stripped(archive: Path, dest: Path) -> None:
 
 # -- settings in the server's config.json ------------------------------------------------------
 
+_MIRROR_MARK = ".gclauncher-mirror"  # the mirror folder the launcher wrote, to take only that one out again
 _ADDRESS_MARK = ".gclauncher-address"  # the LAN address the launcher wrote, to update it later
 
 
@@ -514,8 +515,18 @@ def lan_ip() -> str:
         return ""
 
 
+def mirror_path(folder: Path) -> str:
+    """The download folder in the server's config.json, "" if there is none."""
+    try:
+        data = json.loads((folder / "config.json").read_text(encoding="utf-8"))
+        return str(data["server"]["http"].get("mirrorPath") or "").strip()
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return ""
+
+
 def apply_android(folder: Path, mirror: str) -> str:
-    """Point the server's Android download mirror at `mirror` ("" turns it off).
+    """Point the server's download mirror at `mirror`. "" turns it off again, but only a folder the
+    launcher wrote itself: one that was put into config.json by hand stays.
 
     Phones reach the server over the network, so with a mirror the server also announces this
     PC's LAN address instead of 127.0.0.1. Only addresses that are still 127.0.0.1 or that the
@@ -531,7 +542,13 @@ def apply_android(folder: Path, mirror: str) -> str:
         raise LocalServerError(f"cannot read {cfg_file}: {e}") from e
     srv = data.setdefault("server", {})
     http, game = srv.setdefault("http", {}), srv.setdefault("game", {})
-    changed = http.get("mirrorPath", "") != mirror
+    mirror_mark = folder / _MIRROR_MARK
+    current = http.get("mirrorPath", "")
+    if not mirror and current:
+        ours = mirror_mark.read_text(encoding="utf-8").strip() if mirror_mark.is_file() else ""
+        if current != ours:
+            return ""
+    changed = current != mirror
     http["mirrorPath"] = mirror
     ip = ""
     if mirror:
@@ -548,6 +565,11 @@ def apply_android(folder: Path, mirror: str) -> str:
     if changed:
         folder.mkdir(parents=True, exist_ok=True)
         cfg_file.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    if mirror:
+        folder.mkdir(parents=True, exist_ok=True)
+        mirror_mark.write_text(mirror, encoding="utf-8")
+    else:
+        mirror_mark.unlink(missing_ok=True)
     return ip
 
 
@@ -747,6 +769,10 @@ class LocalServer:
             raise LocalServerError(f"port {DISPATCH_PORT} is already in use; is a server running?")
         if mirror is not None:
             apply_android(folder, mirror)
+            try:
+                windows_hotfix.turn_off_without_mirror(inst.files / "data", inst.version, mirror_path(folder))
+            except OSError:
+                pass  # only a safety net
         try:
             self.mongo.start()  # no-op when another MongoDB already answers
         except mongodb.MongoError as e:

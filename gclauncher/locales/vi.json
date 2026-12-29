@@ -554,5 +554,12 @@
  "Downloading .NET 8…": "Đang tải .NET 8…",
  "max. {fps} FPS": "tối đa {fps} FPS",
  "Game closed": "Đã đóng trò chơi",
- "Above 60 FPS: turn V-Sync off in the game": "Trên 60 FPS: tắt V-Sync trong trò chơi"
+ "Above 60 FPS: turn V-Sync off in the game": "Trên 60 FPS: tắt V-Sync trong trò chơi",
+ "<span style=\"color:#7ee2a0\">✔ Hotfix of the Windows game</span> · Windows PCs download it from {url}": "<span style=\"color:#7ee2a0\">✔ Bản vá nóng của game Windows</span> · máy tính Windows tải từ {url}",
+ "Windows hotfix (optional)": "Bản vá nóng Windows (tùy chọn)",
+ "Extra data the official servers hand out after a release (about 750 MB). The server runs without it, and so far it fixed no known bug. To get it, as long as the official servers run this game version: start the game once without the patch and mods, log in to the official server and wait for the download. Close the game, then click the button: other players get the data from this PC.": "Dữ liệu bổ sung mà máy chủ chính thức phát hành sau khi ra mắt phiên bản (khoảng 750 MB). Máy chủ vẫn chạy khi không có dữ liệu này và đến nay nó chưa sửa lỗi đã biết nào. Cách lấy, khi máy chủ chính thức còn dùng phiên bản game này: khởi động game một lần không có bản vá và mod, đăng nhập máy chủ chính thức và đợi tải xong. Đóng game rồi nhấp vào nút: người chơi khác sẽ nhận dữ liệu từ PC này.",
+ "Share the hotfix": "Chia sẻ bản vá nóng",
+ "The game folder holds no finished hotfix download. Follow the steps above first.": "Thư mục game không có bản tải bản vá nóng hoàn chỉnh. Hãy làm theo các bước ở trên trước.",
+ "✔ On: players get the hotfix for {version} from this PC once the local server has been started again.": "✔ Bật: người chơi sẽ nhận bản vá nóng cho {version} từ PC này sau lần khởi động máy chủ cục bộ tiếp theo.",
+ "The hotfix is for game version {game}, the local server for {server}.": "Bản vá nóng dành cho phiên bản game {game}, còn máy chủ cục bộ dành cho {server}."
 }

@@ -562,5 +562,12 @@
  "Downloading .NET 8…": ".NET 8 다운로드 중…",
  "max. {fps} FPS": "최대 {fps} FPS",
  "Game closed": "게임이 종료되었습니다",
- "Above 60 FPS: turn V-Sync off in the game": "60 FPS 초과: 게임에서 V-Sync를 끄세요"
+ "Above 60 FPS: turn V-Sync off in the game": "60 FPS 초과: 게임에서 V-Sync를 끄세요",
+ "<span style=\"color:#7ee2a0\">✔ Hotfix of the Windows game</span> · Windows PCs download it from {url}": "<span style=\"color:#7ee2a0\">✔ Windows 게임 핫픽스</span> · Windows PC는 {url}에서 다운로드합니다",
+ "Windows hotfix (optional)": "Windows 핫픽스 (선택 사항)",
+ "Extra data the official servers hand out after a release (about 750 MB). The server runs without it, and so far it fixed no known bug. To get it, as long as the official servers run this game version: start the game once without the patch and mods, log in to the official server and wait for the download. Close the game, then click the button: other players get the data from this PC.": "출시 후 공식 서버가 배포하는 추가 데이터입니다(약 750MB). 서버는 이 데이터 없이도 실행되며, 지금까지 알려진 버그를 해결한 적은 없습니다. 공식 서버가 이 게임 버전을 운영하는 동안 받을 수 있습니다. 패치와 모드 없이 게임을 한 번 실행하고 공식 서버에 로그인한 뒤 다운로드가 끝날 때까지 기다리세요. 게임을 종료하고 버튼을 클릭하면 다른 플레이어가 이 PC에서 데이터를 받습니다.",
+ "Share the hotfix": "핫픽스 배포",
+ "The game folder holds no finished hotfix download. Follow the steps above first.": "게임 폴더에 완료된 핫픽스 다운로드가 없습니다. 먼저 위의 단계를 진행하세요.",
+ "✔ On: players get the hotfix for {version} from this PC once the local server has been started again.": "✔ 켜짐: 로컬 서버를 다시 시작하면 플레이어가 이 PC에서 {version} 핫픽스를 받습니다.",
+ "The hotfix is for game version {game}, the local server for {server}.": "핫픽스는 게임 버전 {game}용이고 로컬 서버는 {server}용입니다."
 }

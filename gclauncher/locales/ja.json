@@ -564,5 +564,12 @@
  "Downloading .NET 8…": ".NET 8 をダウンロード中…",
  "max. {fps} FPS": "最大 {fps} FPS",
  "Game closed": "ゲームを終了しました",
- "Above 60 FPS: turn V-Sync off in the game": "60 FPS を超える場合はゲーム内で V-Sync をオフにしてください"
+ "Above 60 FPS: turn V-Sync off in the game": "60 FPS を超える場合はゲーム内で V-Sync をオフにしてください",
+ "<span style=\"color:#7ee2a0\">✔ Hotfix of the Windows game</span> · Windows PCs download it from {url}": "<span style=\"color:#7ee2a0\">✔ Windows 版ゲームのホットフィックス</span> · Windows PC は {url} からダウンロードします",
+ "Windows hotfix (optional)": "Windows ホットフィックス（任意）",
+ "Extra data the official servers hand out after a release (about 750 MB). The server runs without it, and so far it fixed no known bug. To get it, as long as the official servers run this game version: start the game once without the patch and mods, log in to the official server and wait for the download. Close the game, then click the button: other players get the data from this PC.": "リリース後に公式サーバーが配信する追加データです（約 750 MB）。サーバーはこれがなくても動作し、これまでに既知の不具合が直った例はありません。公式サーバーがこのゲームバージョンで稼働している間に入手できます。パッチと MOD なしでゲームを一度起動し、公式サーバーにログインしてダウンロードの完了を待ちます。ゲームを終了してからボタンをクリックすると、他のプレイヤーはこの PC からデータを受け取ります。",
+ "Share the hotfix": "ホットフィックスを配布",
+ "The game folder holds no finished hotfix download. Follow the steps above first.": "ゲームフォルダに完了したホットフィックスのダウンロードがありません。先に上の手順を行ってください。",
+ "✔ On: players get the hotfix for {version} from this PC once the local server has been started again.": "✔ オン：ローカルサーバーを次に起動すると、プレイヤーは {version} のホットフィックスをこの PC から受け取ります。",
+ "The hotfix is for game version {game}, the local server for {server}.": "ホットフィックスはゲームバージョン {game} 用、ローカルサーバーは {server} 用です。"
 }

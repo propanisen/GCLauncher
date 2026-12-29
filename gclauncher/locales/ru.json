@@ -562,5 +562,12 @@
  "Downloading .NET 8…": "Загрузка .NET 8…",
  "max. {fps} FPS": "макс. {fps} FPS",
  "Game closed": "Игра закрыта",
- "Above 60 FPS: turn V-Sync off in the game": "Больше 60 FPS: отключите V-Sync в игре"
+ "Above 60 FPS: turn V-Sync off in the game": "Больше 60 FPS: отключите V-Sync в игре",
+ "<span style=\"color:#7ee2a0\">✔ Hotfix of the Windows game</span> · Windows PCs download it from {url}": "<span style=\"color:#7ee2a0\">✔ Хотфикс игры для Windows</span> · ПК с Windows загружают его с {url}",
+ "Windows hotfix (optional)": "Хотфикс для Windows (необязательно)",
+ "Extra data the official servers hand out after a release (about 750 MB). The server runs without it, and so far it fixed no known bug. To get it, as long as the official servers run this game version: start the game once without the patch and mods, log in to the official server and wait for the download. Close the game, then click the button: other players get the data from this PC.": "Дополнительные данные, которые официальные серверы раздают после выхода версии (около 750 МБ). Сервер работает и без них, и пока они не исправили ни одной известной ошибки. Как их получить, пока официальные серверы работают на этой версии игры: один раз запустите игру без патча и модов, войдите на официальный сервер и дождитесь загрузки. Закройте игру и нажмите кнопку: другие игроки получат данные с этого ПК.",
+ "Share the hotfix": "Раздавать хотфикс",
+ "The game folder holds no finished hotfix download. Follow the steps above first.": "В папке игры нет завершённой загрузки хотфикса. Сначала выполните шаги выше.",
+ "✔ On: players get the hotfix for {version} from this PC once the local server has been started again.": "✔ Включено: после следующего запуска локального сервера игроки получат хотфикс для {version} с этого ПК.",
+ "The hotfix is for game version {game}, the local server for {server}.": "Хотфикс предназначен для версии игры {game}, а локальный сервер — для {server}."
 }

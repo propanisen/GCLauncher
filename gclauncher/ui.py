@@ -30,7 +30,8 @@ from PySide6.QtWidgets import (
 from shiboken6 import isValid
 
 from . import (APP_NAME, PATCH_REPO, __version__, android_mirror, backup, browser_proxy, dotnet, elevation, exe_icon,
-               java_runtime, local_server, mods, mongodb, news, paths, patch, runner, saves, server, updater, wallpapers)
+               java_runtime, local_server, mods, mongodb, news, paths, patch, runner, saves, server, updater, wallpapers,
+               windows_hotfix)
 from .config import Config, Server, split_address
 from . import i18n
 from .i18n import N_, tr
@@ -457,15 +458,20 @@ def android_mirror_text(result: "android_mirror.MirrorCheck") -> str:
     if result.parent_hint:
         return tr('<span style="color:#ef6b6b">✘ This is a sub-folder of the Android data.</span> '
                   'Choose the folder above it: {folder}').format(folder=html.escape(str(result.parent_hint)))
+    url = f"http://{local_server.lan_ip() or '127.0.0.1'}:{local_server.DISPATCH_PORT}/mirror"
+    windows = tr('<span style="color:#7ee2a0">✔ Hotfix of the Windows game</span>'
+                 ' · Windows PCs download it from {url}').format(url=url) if result.windows else ""
+    if windows and not result.is_mirror:
+        return windows
     if not result.is_mirror:
         return tr('<span style="color:#ef6b6b">✘ No Android game data in this folder.</span> It must contain '
                   'the folders client_game_res and client_design_data (see the mirror guide).')
     if result.complete:
-        url = f"http://{local_server.lan_ip() or '127.0.0.1'}:{local_server.DISPATCH_PORT}/mirror"
-        return tr('<span style="color:#7ee2a0">✔ Android {version} game data complete ({count} files, {size} GB)</span>'
-                  ' · phones download it from {url}').format(version=result.version, count=result.listed,
-                                                              size=round(result.size / 2**30), url=url)
-    lines = []
+        android = tr('<span style="color:#7ee2a0">✔ Android {version} game data complete ({count} files, {size} GB)</span>'
+                     ' · phones download it from {url}').format(version=result.version, count=result.listed,
+                                                                size=round(result.size / 2**30), url=url)
+        return "<br>".join(filter(None, (android, windows)))
+    lines = [windows] if windows else []
     parts = ", ".join(tr(MIRROR_PARTS[p]) for p in dict.fromkeys(result.missing_parts))
     if parts:
         lines.append(tr('<span style="color:#f5b83d">⚠ Missing: {parts}</span>').format(parts=parts))
@@ -1140,6 +1146,20 @@ class SettingsDialog(QDialog):
         v.addWidget(QLabel(tr('Phones then download the game data (about 78 GB) from this PC. How to fill the folder: <a href="{ANDROID_MIRROR_GUIDE}">mirror guide</a>. Phones need to reach this PC: open TCP 8088 and UDP 22101 in the firewall. Takes effect when the local server starts.').format(ANDROID_MIRROR_GUIDE=ANDROID_MIRROR_GUIDE), objectName="muted",
                            wordWrap=True, openExternalLinks=True))
 
+        self._section(v, tr("Windows hotfix (optional)"))
+        v.addWidget(QLabel(tr("Extra data the official servers hand out after a release (about 750 MB). The server runs without it, and so far it fixed no known bug. To get it, as long as the official servers run this game version: start the game once without the patch and mods, log in to the official server and wait for the download. Close the game, then click the button: other players get the data from this PC."), objectName="muted", wordWrap=True))
+        row = QHBoxLayout()
+        self.hotfix_on = QPushButton(tr("Share the hotfix"))
+        self.hotfix_on.clicked.connect(self._share_hotfix)
+        row.addWidget(self.hotfix_on)
+        self.hotfix_off = QPushButton(tr("Turn off"))
+        self.hotfix_off.clicked.connect(self._hotfix_turn_off)
+        row.addWidget(self.hotfix_off)
+        row.addStretch()
+        v.addLayout(row)
+        self.hotfix_state = QLabel("", objectName="muted", wordWrap=True)
+        v.addWidget(self.hotfix_state)
+
         self._section(v, tr("Backup"))
         row = QHBoxLayout()
         save = QPushButton(tr("Back up database…"))
@@ -1447,7 +1467,59 @@ class SettingsDialog(QDialog):
     def _local_folder(self) -> Path:
         return Path(self.local_dir.text().strip() or local_server.DEFAULT_DIR).expanduser()
 
+    def _show_hotfix(self):
+        """Whether the selected server hands out the Windows hotfix."""
+        inst = self._local_instance()
+        on = windows_hotfix.region_file(inst.files / "data", inst.version).is_file()
+        self.hotfix_off.setVisible(on)
+        self.hotfix_state.setText(tr("✔ On: players get the hotfix for {version} from this PC once the local server has been started again.").format(version=inst.version) if on else tr("Off"))
+
+    def _share_hotfix(self):
+        inst = self._local_instance()
+        game = Path(self.game_dir.text().strip()).expanduser() if self.game_dir.text().strip() else None
+        have = windows_hotfix.downloaded_version(game)
+        problem = ""
+        if game is None:
+            problem = tr("Set the game folder first.")
+        elif self.main.local.running():
+            problem = tr("Stop this server first (☰ → Stop local server).")
+        elif not have:
+            problem = tr("The game folder holds no finished hotfix download. Follow the steps above first.")
+        elif have != inst.version:
+            problem = tr("The hotfix is for game version {game}, the local server for {server}.").format(game=have, server=inst.version or "?")
+        if problem:
+            self.hotfix_state.setText(problem)
+            return
+        # The folder chosen above comes first, then one from config.json, else a new one.
+        text = self.android_mirror.text().strip()
+        own = "" if text else local_server.mirror_path(inst.folder)
+        mirror = Path(text or own or windows_hotfix.DEFAULT_MIRROR).expanduser()
+        self.hotfix_on.setEnabled(False)
+        self.hotfix_state.setText(tr("Copying…"))
+
+        def done(_file):
+            self.hotfix_on.setEnabled(True)
+            if not text and not own:
+                self.android_mirror.setText(str(mirror))
+            self._check_android()
+            self._show_hotfix()
+
+        def failed(msg):
+            self.hotfix_on.setEnabled(True)
+            self.hotfix_state.setText("✘ " + msg)
+        run_bg(lambda: windows_hotfix.share(game, mirror, inst.files / "data"), done, failed, owner=self)
+
+    def _hotfix_turn_off(self):
+        inst = self._local_instance()
+        try:
+            windows_hotfix.turn_off(inst.files / "data", inst.version)
+        except OSError as e:
+            self.hotfix_state.setText(f"✘ {e}")
+            return
+        self._show_hotfix()
+
     def _check_local(self):
+        self._show_hotfix()
         inst, java = self._local_instance(), self.java.text().strip() or "java"
         folder = inst.files
         installed = self._has_local()

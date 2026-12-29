@@ -562,5 +562,12 @@
  "Downloading .NET 8…": ".NET 8 indiriliyor…",
  "max. {fps} FPS": "en fazla {fps} FPS",
  "Game closed": "Oyun kapatıldı",
- "Above 60 FPS: turn V-Sync off in the game": "60 FPS üzeri: oyunda V-Sync'i kapatın"
+ "Above 60 FPS: turn V-Sync off in the game": "60 FPS üzeri: oyunda V-Sync'i kapatın",
+ "<span style=\"color:#7ee2a0\">✔ Hotfix of the Windows game</span> · Windows PCs download it from {url}": "<span style=\"color:#7ee2a0\">✔ Windows oyununun düzeltmesi</span> · Windows bilgisayarlar {url} adresinden indirir",
+ "Windows hotfix (optional)": "Windows düzeltmesi (isteğe bağlı)",
+ "Extra data the official servers hand out after a release (about 750 MB). The server runs without it, and so far it fixed no known bug. To get it, as long as the official servers run this game version: start the game once without the patch and mods, log in to the official server and wait for the download. Close the game, then click the button: other players get the data from this PC.": "Resmî sunucuların bir sürümden sonra dağıttığı ek veriler (yaklaşık 750 MB). Sunucu bunlar olmadan da çalışır ve şimdiye kadar bilinen bir hatayı düzeltmedi. Resmî sunucular bu oyun sürümünü kullandığı sürece şöyle alınır: Oyunu bir kez yama ve modlar olmadan başlatın, resmî sunucuda oturum açın ve indirmenin bitmesini bekleyin. Oyunu kapatıp düğmeye tıklayın: Diğer oyuncular verileri bu bilgisayardan alır.",
+ "Share the hotfix": "Düzeltmeyi paylaş",
+ "The game folder holds no finished hotfix download. Follow the steps above first.": "Oyun klasöründe tamamlanmış bir düzeltme indirmesi yok. Önce yukarıdaki adımları uygulayın.",
+ "✔ On: players get the hotfix for {version} from this PC once the local server has been started again.": "✔ Açık: Yerel sunucu yeniden başlatıldığında oyuncular {version} düzeltmesini bu bilgisayardan alır.",
+ "The hotfix is for game version {game}, the local server for {server}.": "Düzeltme {game} oyun sürümü için, yerel sunucu ise {server} için."
 }

@@ -84,13 +84,40 @@ addresses to this PC's address in your network (only where they are still `127.0
 set by the launcher before). Phones must reach this PC: open TCP `8088` and UDP `22101` in the
 firewall.
 
+The folder can also, or only, hold the
+[hotfix of the Windows game](https://github.com/propanisen/Grasscutter/blob/main/docs/setup.md#windows-hotfix-data).
+A folder you choose in the launcher always wins. Without one the launcher leaves a `mirrorPath`
+that you put into `config.json` yourself as it is (since 0.11.6).
+
 The launcher checks the folder before using it:
 - It must hold `client_game_res` and `client_design_data` with the file lists of the mirror guide;
-  any other folder is refused. If you pick one of these two sub-folders, it names the folder above.
+  a folder with only a Windows hotfix is accepted too, any other folder is refused. If you pick one of these two sub-folders, it names the folder above.
 - Every listed file must be there with the right size. Missing parts (e.g. the game data, which
   only comes from Waydroid) or files are shown; such a folder can still be used, but phones can
   only download what is there.
 - Only file sizes are read, so the check takes well under a second even for the full 78 GB.
+
+## Windows hotfix
+
+After a release the official servers hand out extra data on top of the installed game (about
+750 MB for 7.3.0). This is optional: the server runs without it, and so far it fixed no known bug.
+If you play alone, sharing it brings you nothing, because your own game already has the download.
+
+To hand it out to other players of your server, as long as the official servers still run this
+game version:
+
+1. Turn off the patch and the mods, start the game, log in to the official server and wait until
+   the download has finished. Close the game.
+2. Stop the local server, then click *Settings → Local server → Windows hotfix → Share the
+   hotfix*.
+3. Save the settings and start the local server.
+
+The launcher copies the files into the Android data folder if you chose one, else into the
+`mirrorPath` of your `config.json`, else into a folder of its own. *Turn off* stops handing the
+hotfix out; the copied files stay. If no download folder is set when the server starts, the hotfix
+is turned off by itself, because the game would stop with error -9107. After a new official
+hotfix, do the steps again. If phones play on your server too, their data must be in the same
+folder.
 
 ## The first start is slower
 

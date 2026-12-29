@@ -557,5 +557,12 @@
  "Downloading .NET 8…": "Descargando .NET 8…",
  "max. {fps} FPS": "máx. {fps} FPS",
  "Game closed": "Juego cerrado",
- "Above 60 FPS: turn V-Sync off in the game": "Más de 60 FPS: desactiva V-Sync en el juego"
+ "Above 60 FPS: turn V-Sync off in the game": "Más de 60 FPS: desactiva V-Sync en el juego",
+ "<span style=\"color:#7ee2a0\">✔ Hotfix of the Windows game</span> · Windows PCs download it from {url}": "<span style=\"color:#7ee2a0\">✔ Hotfix del juego de Windows</span> · los PC con Windows lo descargan de {url}",
+ "Windows hotfix (optional)": "Hotfix de Windows (opcional)",
+ "Extra data the official servers hand out after a release (about 750 MB). The server runs without it, and so far it fixed no known bug. To get it, as long as the official servers run this game version: start the game once without the patch and mods, log in to the official server and wait for the download. Close the game, then click the button: other players get the data from this PC.": "Datos adicionales que los servidores oficiales distribuyen tras un lanzamiento (unos 750 MB). El servidor funciona sin ellos y, hasta ahora, no han corregido ningún error conocido. Para obtenerlos, mientras los servidores oficiales usen esta versión del juego: inicia el juego una vez sin el parche ni mods, inicia sesión en el servidor oficial y espera a que termine la descarga. Cierra el juego y pulsa el botón: los demás jugadores recibirán los datos desde este PC.",
+ "Share the hotfix": "Compartir el hotfix",
+ "The game folder holds no finished hotfix download. Follow the steps above first.": "La carpeta del juego no contiene una descarga completa del hotfix. Sigue primero los pasos anteriores.",
+ "✔ On: players get the hotfix for {version} from this PC once the local server has been started again.": "✔ Activado: los jugadores recibirán el hotfix para {version} desde este PC cuando se vuelva a iniciar el servidor local.",
+ "The hotfix is for game version {game}, the local server for {server}.": "El hotfix es para la versión {game} del juego y el servidor local para la {server}."
 }

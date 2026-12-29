@@ -564,5 +564,12 @@
  "Downloading .NET 8…": "正在下载 .NET 8…",
  "max. {fps} FPS": "最高 {fps} FPS",
  "Game closed": "游戏已关闭",
- "Above 60 FPS: turn V-Sync off in the game": "超过 60 FPS:请在游戏中关闭垂直同步"
+ "Above 60 FPS: turn V-Sync off in the game": "超过 60 FPS:请在游戏中关闭垂直同步",
+ "<span style=\"color:#7ee2a0\">✔ Hotfix of the Windows game</span> · Windows PCs download it from {url}": "<span style=\"color:#7ee2a0\">✔ Windows 游戏热更新</span> · Windows 电脑从 {url} 下载",
+ "Windows hotfix (optional)": "Windows 热更新（可选）",
+ "Extra data the official servers hand out after a release (about 750 MB). The server runs without it, and so far it fixed no known bug. To get it, as long as the official servers run this game version: start the game once without the patch and mods, log in to the official server and wait for the download. Close the game, then click the button: other players get the data from this PC.": "版本发布后由官方服务器下发的额外数据（约 750 MB）。没有它服务器也能运行，目前也没有发现它修复了任何已知问题。只要官方服务器仍在运行此游戏版本，就可以这样获取：在不使用补丁和模组的情况下启动一次游戏，登录官方服务器并等待下载完成。关闭游戏后点击按钮，其他玩家即可从这台电脑获取数据。",
+ "Share the hotfix": "共享热更新",
+ "The game folder holds no finished hotfix download. Follow the steps above first.": "游戏文件夹中没有已完成的热更新下载。请先按上面的步骤操作。",
+ "✔ On: players get the hotfix for {version} from this PC once the local server has been started again.": "✔ 已开启：重新启动本地服务器后，玩家将从这台电脑获取 {version} 的热更新。",
+ "The hotfix is for game version {game}, the local server for {server}.": "热更新适用于游戏版本 {game}，本地服务器适用于 {server}。"
 }

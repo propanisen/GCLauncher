@@ -552,5 +552,12 @@
  "Downloading .NET 8…": "Baixando o .NET 8…",
  "max. {fps} FPS": "máx. {fps} FPS",
  "Game closed": "Jogo fechado",
- "Above 60 FPS: turn V-Sync off in the game": "Acima de 60 FPS: desative o V-Sync no jogo"
+ "Above 60 FPS: turn V-Sync off in the game": "Acima de 60 FPS: desative o V-Sync no jogo",
+ "<span style=\"color:#7ee2a0\">✔ Hotfix of the Windows game</span> · Windows PCs download it from {url}": "<span style=\"color:#7ee2a0\">✔ Hotfix do jogo para Windows</span> · os PCs com Windows baixam de {url}",
+ "Windows hotfix (optional)": "Hotfix do Windows (opcional)",
+ "Extra data the official servers hand out after a release (about 750 MB). The server runs without it, and so far it fixed no known bug. To get it, as long as the official servers run this game version: start the game once without the patch and mods, log in to the official server and wait for the download. Close the game, then click the button: other players get the data from this PC.": "Dados extras que os servidores oficiais distribuem após um lançamento (cerca de 750 MB). O servidor funciona sem eles e, até agora, eles não corrigiram nenhum erro conhecido. Para obtê-los, enquanto os servidores oficiais usarem esta versão do jogo: inicie o jogo uma vez sem o patch e sem mods, entre no servidor oficial e aguarde o download. Feche o jogo e clique no botão: os outros jogadores recebem os dados deste PC.",
+ "Share the hotfix": "Compartilhar o hotfix",
+ "The game folder holds no finished hotfix download. Follow the steps above first.": "A pasta do jogo não contém um download concluído do hotfix. Siga primeiro os passos acima.",
+ "✔ On: players get the hotfix for {version} from this PC once the local server has been started again.": "✔ Ativado: os jogadores receberão o hotfix para {version} deste PC após o próximo início do servidor local.",
+ "The hotfix is for game version {game}, the local server for {server}.": "O hotfix é para a versão {game} do jogo, e o servidor local para a {server}."
 }

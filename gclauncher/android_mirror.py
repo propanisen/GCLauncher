@@ -1,5 +1,8 @@
 """Check a folder with the Android game data (the server's download mirror).
 
+The same folder can also, or only, hold the hotfix of the Windows game, made by the server's
+tools/windows-hotfix-mirror.py.
+
 The layout and version numbers are the ones of Grasscutter-Android's server-mirror (versions/*.json
 and README): the resources under client_game_res, the game data and the silence data under
 client_design_data. Each part has a list of its files (one JSON object per line with remoteName and
@@ -33,6 +36,7 @@ LAYOUTS = (
     _layout("7.2", "7.2_live", "49008628_644b3d946e", "49008628_0000000000", "48722240_0000000000"),
 )
 RES_LISTS = ("res_versions_external", "res_versions_medium", "res_versions_streaming")
+WINDOWS_HOTFIX = "client_game_res/*/output_*/client/StandaloneWindows64"
 TOP_FOLDERS = ("client_game_res", "client_design_data")
 
 # Parts of the mirror, as named in the launcher (English; translated where shown).
@@ -48,6 +52,7 @@ class MirrorCheck:
     listed: int = 0                               # files named in the lists that were found
     missing: int = 0                              # of these, not there or with another size
     size: int = 0                                 # bytes of all listed files
+    windows: bool = False                         # holds a hotfix of the Windows game
     version: str = ""                             # game version of the data, e.g. "7.3"
 
     @property
@@ -102,6 +107,7 @@ def check(folder: Path) -> MirrorCheck:
         result.parent_hint = folder.parent
         return result
 
+    result.windows = any(folder.glob(WINDOWS_HOTFIX))
     layout = _found_layout(folder)
     result.version = layout.version
     parts = []  # (part name, base folder, list files, how to find a listed file)
