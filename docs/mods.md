@@ -29,6 +29,19 @@ which mods need. On Windows XXMI
 needs admin rights, so Windows asks for them at every start with mods. If that start fails, the
 launcher says so and shows the log of each step (`session.log` in its log folder).
 
+**More than 60 FPS:** *Settings → Game → Mods → More than 60 FPS* sets a limit from 90 to 360. With
+mods on, XXMI then starts the game through its FPS unlocker. Turn V-Sync off in the game's graphics
+settings. The unlocker needs .NET 8: the launcher downloads it once from Microsoft, checks it
+against the SHA-512 Microsoft lists, and keeps it in its own data folder (`dotnet8`); nothing is
+installed in Windows or in the Wine prefix. As long as the setting was never used, the launcher
+leaves the FPS setting in XXMI itself as it is. With mods on, the **Game** row at the bottom of
+the main window shows the current limit; a click on it changes it.
+If the game is back at 60 FPS, check V-Sync: changing the graphics preset can turn it on again. The
+setting is tested on Linux, not yet on Windows.
+
+**Character mods** need *Dynamic Character Resolution* off in the game's graphics settings. XXMI turns
+it off by itself at every start.
+
 You can also choose a folder where XXMI or GIMI is already installed, in the assistant, the
 settings or under **Mod loader** at the top right of the mods window (it opens by itself while no
 loader is set up). The launcher looks for `d3dx.ini` in that folder and

@@ -362,7 +362,7 @@
  "This is version {ver}; the server needs {GAME_VERSION}": "Versión {ver} detectada; el servidor necesita la {GAME_VERSION}",
  "This mod has no .zip, .7z or .rar file to install. Open it on GameBanana instead.": "Este mod no tiene ningún .zip, .7z o .rar para instalar. Ábrelo en GameBanana.",
  "Ticked mods are on. A mod that is off stays in the folder as DISABLED_<name> and the mod loader skips it.": "Los mods marcados están activados. Un mod desactivado se queda en la carpeta como DISABLED_<nombre> y el cargador lo omite.",
- "Unofficial fan-made tool for private servers you run yourself. Not affiliated with or endorsed by HoYoverse / miHoYo. Never use your official account credentials with a private server.": "Herramienta no oficial creada por fans para servidores privados propios. Sin relación con HoYoverse / miHoYo ni respaldada por ellos. Nunca uses los datos de tu cuenta oficial en un servidor privado.",
+ "Unofficial fan-made tool for private servers you run yourself. Never use your official account credentials with a private server.": "Herramienta no oficial creada por fans para servidores privados propios. Nunca uses los datos de tu cuenta oficial en un servidor privado.",
  "Unpacking…": "Descomprimiendo…",
  "Update XXMI": "Actualizar XXMI",
  "Update failed: {msg}": "Error al actualizar: {msg}",
@@ -422,7 +422,6 @@
  "offline": "sin conexión",
  "offline ({error})": "sin conexión ({error})",
  "on, loader folder not set yet": "activados, falta elegir la carpeta del cargador",
- "online · {ms} ms": "en línea · {ms} ms",
  "resources": "recursos",
  "running": "en ejecución",
  "server on this PC": "servidor en este PC",
@@ -445,7 +444,6 @@
  "{name} · checking…": "{name} · comprobando…",
  "{n} mature mods hidden.": "{n} mods para adultos ocultos.",
  "{n} saved": "{n} guardadas",
- "{players}/{cap} players": "{players}/{cap} jugadores",
  "{where} · tested in the game": "{where} · probado en el juego",
  "↻  Restart to v{version}": "↻  Reiniciar en v{version}",
  "◆  GAME": "◆  JUEGO",
@@ -553,5 +551,11 @@
  "It is moved from {old} to {new}; servers for {old} cannot open it any more. A copy of the old state is kept.": "Pasa de {old} a {new}; los servidores para {old} ya no podrán abrirla. Se conserva una copia del estado anterior.",
  "Creating the server…": "Creando el servidor…",
  "Download the server files first": "Descarga primero los archivos del servidor",
- "Could not look for updates: {e}": "No se pudieron buscar actualizaciones: {e}"
+ "Could not look for updates: {e}": "No se pudieron buscar actualizaciones: {e}",
+ "More than 60 FPS, up to": "Más de 60 FPS, hasta",
+ "Uses the FPS unlocker of XXMI, so it only works with mods on. Turn V-Sync off in the game's graphics settings. The first start downloads .NET 8 from Microsoft (70 MB).": "Usa el desbloqueador de FPS de XXMI, así que solo funciona con los mods activados. Desactiva la sincronización vertical en los ajustes gráficos del juego. El primer inicio descarga .NET 8 de Microsoft (70 MB).",
+ "Downloading .NET 8…": "Descargando .NET 8…",
+ "max. {fps} FPS": "máx. {fps} FPS",
+ "Game closed": "Juego cerrado",
+ "Above 60 FPS: turn V-Sync off in the game": "Más de 60 FPS: desactiva V-Sync en el juego"
 }

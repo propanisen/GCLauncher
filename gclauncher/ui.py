@@ -18,8 +18,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from PySide6.QtCore import QByteArray, QLibraryInfo, QObject, QPointF, QRectF, QSize, Qt, QTimer, QTranslator, QUrl, Signal, Slot
-from PySide6.QtGui import (QColor, QDesktopServices, QFont, QFontMetrics, QIcon, QLinearGradient,
-                           QPainter, QPainterPath, QPalette, QPen, QPixmap)
+from PySide6.QtGui import (QColor, QCursor, QDesktopServices, QFont, QFontMetrics, QIcon, QLinearGradient,
+                           QPainter, QPainterPath, QPalette, QPen, QPixmap, QTextLayout)
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QApplication, QButtonGroup, QCheckBox, QColorDialog, QComboBox, QDialog, QFileDialog, QFormLayout,
@@ -29,7 +29,7 @@ from PySide6.QtWidgets import (
 )
 from shiboken6 import isValid
 
-from . import (APP_NAME, PATCH_REPO, __version__, android_mirror, backup, browser_proxy, elevation, exe_icon,
+from . import (APP_NAME, PATCH_REPO, __version__, android_mirror, backup, browser_proxy, dotnet, elevation, exe_icon,
                java_runtime, local_server, mods, mongodb, news, paths, patch, runner, saves, server, updater, wallpapers)
 from .config import Config, Server, split_address
 from . import i18n
@@ -282,6 +282,9 @@ _SVG = {
     "gear": None,  # built by _cog() below
     "link": '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
     "close": '<path d="M6 6l12 12M18 6L6 18"/>',
+    "check": '<circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.5"/>',
+    "down": '<path d="M6 9.5l6 6 6-6"/>',
+    "up": '<path d="M6 14.5l6-6 6 6"/>',
     "plus": '<path d="M12 5v14M5 12h14"/>',
     "edit": '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
     "menu": '<path d="M4 7h16M4 12h16M4 17h16"/>',
@@ -569,12 +572,17 @@ def install_qt_translation(app: QApplication, code: str) -> None:
         app.setProperty("qt_translator", translator)
 
 
-def game_state_text(game_dir: Path | None, server_version: str = "") -> str:
-    """One-line description of the game folder (rich text)."""
+VSYNC_NOTE = N_("Above 60 FPS: turn V-Sync off in the game")
+
+
+def game_state_text(game_dir: Path | None, server_version: str = "", fps: int = 0) -> str:
+    """One-line description of the game folder (rich text), with fps a link to the FPS setting."""
     exe = patch.find_game_exe(game_dir)
     if exe:
         ver = patch.game_version(game_dir)
         text = f"✔ {exe.name}" + (tr(' · version {ver}').format(ver=ver) if ver else "")
+        if fps:
+            text += ' · <a href="fps">' + tr("max. {fps} FPS").format(fps=fps) + "</a>"
         if ver and server_version and server_version != ver:
             text += (tr('  <span style="color:#f5b83d">⚠ server runs {server_version}; versions must match</span>').format(server_version=server_version))
         return text
@@ -1023,6 +1031,22 @@ class SettingsDialog(QDialog):
         self.xxmi_row.busy_changed.connect(self._xxmi_busy)
         self.mods_loader.textChanged.connect(lambda _t: self.xxmi_row.refresh())
         v.addWidget(self.xxmi_row)
+        row = QHBoxLayout()
+        self.fps_unlock = QCheckBox(tr("More than 60 FPS, up to"))
+        self.fps_limit = QComboBox()
+        for limit in mods.FPS_CHOICES:
+            self.fps_limit.addItem(f"{limit} FPS", limit)
+        row.addWidget(self.fps_unlock)
+        row.addWidget(self.fps_limit)
+        row.addStretch()
+        v.addLayout(row)
+        self.fps_note = QLabel(tr("Uses the FPS unlocker of XXMI, so it only works with mods on. Turn V-Sync "
+                                  "off in the game's graphics settings. The first start downloads .NET 8 "
+                                  "from Microsoft (70 MB)."), objectName="muted")
+        self.fps_note.setWordWrap(True)
+        v.addWidget(self.fps_note)
+        self.fps_unlock.toggled.connect(lambda _on: self._update_fps_enabled())
+        self.mods_enabled.toggled.connect(lambda _on: self._update_fps_enabled())
         self.mods_enabled.toggled.connect(self.mods_loader.setEnabled)
         self.mods_enabled.toggled.connect(self.xxmi_row.setEnabled)
         v.addStretch()
@@ -1236,9 +1260,8 @@ class SettingsDialog(QDialog):
         self.update_status = QLabel("", objectName="muted")
         v.addWidget(self.update_status)
         v.addSpacing(10)
-        v.addWidget(QLabel(tr("Unofficial fan-made tool for private servers you run yourself. Not "
-                           "affiliated with or endorsed by HoYoverse / miHoYo. Never use your official "
-                           "account credentials with a private server."), objectName="muted", wordWrap=True))
+        v.addWidget(QLabel(tr("Unofficial fan-made tool for private servers you run yourself. Never "
+                           "use your official account credentials with a private server."), objectName="muted", wordWrap=True))
         v.addWidget(QLabel(tr("License: GPL-3.0-or-later"), objectName="muted"))
         v.addStretch()
         return w
@@ -1263,6 +1286,12 @@ class SettingsDialog(QDialog):
         self.mods_loader.setText(c.get("mods_loader_dir"))
         self.mods_loader.setEnabled(self.mods_enabled.isChecked())
         self.xxmi_row.setEnabled(self.mods_enabled.isChecked())
+        self.fps_unlock.setChecked(bool(mods.fps_setting(c)))
+        limit = int(c.get("fps_limit")) if c.get("fps_limit").isdigit() else mods.FPS_DEFAULT
+        if self.fps_limit.findData(limit) < 0:  # another number, set by hand in the config file
+            self.fps_limit.addItem(f"{limit} FPS", limit)
+        self.fps_limit.setCurrentIndex(self.fps_limit.findData(limit))
+        self._update_fps_enabled()
         self.proton.setCurrentText(c.get("proton") or tr(AUTO_PROTON))
         idx = self.patch_source.findData(c.get("patch_source"))
         self.patch_source.setCurrentIndex(max(idx, 0))
@@ -1270,6 +1299,18 @@ class SettingsDialog(QDialog):
         self._update_patch_file_enabled()
         self._update_game_state()
         self._reload_servers()
+
+    def show_fps(self) -> None:
+        """Scroll the Game page to the FPS setting."""
+        area = self.stack.currentWidget()
+        area.ensureWidgetVisible(self.fps_note)
+        area.ensureWidgetVisible(self.fps_unlock)
+        (self.fps_limit if self.fps_limit.isEnabled() else self.fps_unlock).setFocus()
+
+    def _update_fps_enabled(self) -> None:
+        on = self.mods_enabled.isChecked()
+        self.fps_unlock.setEnabled(on)
+        self.fps_limit.setEnabled(on and self.fps_unlock.isChecked())
 
     def _xxmi_busy(self, busy: bool) -> None:
         # The dialog stays open until XXMI is in place or its download was cancelled.
@@ -1322,6 +1363,10 @@ class SettingsDialog(QDialog):
         c.set("android_mirror", self.android_mirror.text().strip())
         c.set("mods_enabled", "1" if self.mods_enabled.isChecked() else "0")
         c.set("mods_loader_dir", self.mods_loader.text().strip())
+        # Never touched here, XXMI keeps what is set in XXMI itself.
+        if self.fps_unlock.isChecked() or c.get("fps_unlock"):
+            c.set("fps_unlock", "1" if self.fps_unlock.isChecked() else "0")
+        c.set("fps_limit", str(self.fps_limit.currentData()))
 
     # -- behaviour -----------------------------------------------------------------
     @staticmethod
@@ -1734,14 +1779,27 @@ class ServerTile(QToolButton):
         self.setIcon(QIcon(pix))
 
 
+def two_lines(text: str, font: QFont, width: float) -> list[str]:
+    """The text broken into at most two lines, the second one shortened if it is still too long."""
+    layout = QTextLayout(text, font)
+    layout.beginLayout()
+    line = layout.createLine()
+    line.setLineWidth(width)
+    layout.endLayout()
+    rest = text[line.textLength():].strip()
+    first = text[:line.textLength()].rstrip()
+    return [first, QFontMetrics(font).elidedText(rest, Qt.ElideRight, int(width))] if rest else [first]
+
+
 class NewsBanner(QWidget):
     """The big card on top of the news: the newest entries in turn, with their first points."""
 
-    POINTS = 4
+    POINTS = 3  # of up to two lines each
+    LINE = 18
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setFixedHeight(178)
+        self.setFixedHeight(200)
         self.setCursor(Qt.PointingHandCursor)
         self.items: list[news.NewsItem] = []
         self.index = 0
@@ -1795,7 +1853,7 @@ class NewsBanner(QWidget):
         p.setFont(f)
         p.setPen(accent)
         p.drawText(QRectF(left, 12, width, 18), Qt.AlignLeft | Qt.AlignVCenter,
-                   f"{tr(item.source).upper()} · {item.date}")
+                   f"{tr(item.source).upper()} · {i18n.date(item.date)}")
         for i in range(len(self.items)):
             p.setPen(Qt.NoPen)
             p.setBrush(accent if i == self.index else QColor(255, 255, 255, 90))
@@ -1810,17 +1868,17 @@ class NewsBanner(QWidget):
         f.setPointSizeF(9.5)
         f.setWeight(QFont.Normal)
         p.setFont(f)
-        fm = QFontMetrics(f)
         points = item.points[: self.POINTS] or ([item.summary] if item.summary else [])
         y = 66.0
         for point in points:
             p.setPen(Qt.NoPen)
             p.setBrush(accent)
-            p.drawEllipse(QRectF(left + 1, y + 8, 5, 5))
+            p.drawEllipse(QRectF(left + 1, y + 7, 5, 5))
             p.setPen(QColor(222, 226, 242))
-            p.drawText(QRectF(left + 14, y, width - 14, 21), Qt.AlignLeft | Qt.AlignVCenter,
-                       fm.elidedText(point, Qt.ElideRight, int(width - 14)))
-            y += 24
+            for line in two_lines(point, f, width - 14):
+                p.drawText(QRectF(left + 14, y, width - 14, self.LINE), Qt.AlignLeft | Qt.AlignVCenter, line)
+                y += self.LINE
+            y += 6
         p.end()
 
 
@@ -1842,7 +1900,7 @@ class NewsRow(QFrame):
         title = QLabel(objectName="newsrowtitle")
         title.setText(QFontMetrics(title.font()).elidedText(item.title, Qt.ElideRight, 380))
         h.addWidget(title, 1)
-        h.addWidget(QLabel(item.date[5:].replace("-", "/") if item.date else "", objectName="newsdate"))
+        h.addWidget(QLabel(i18n.date(item.date, year=False), objectName="newsdate"))
 
     def mouseReleaseEvent(self, e):  # noqa: N802
         if e.button() == Qt.LeftButton and self.rect().contains(e.position().toPoint()):
@@ -2095,6 +2153,7 @@ class MainWindow(QMainWindow):
             return val
 
         self.game_state = row(0, tr("Game"))
+        self.game_state.linkActivated.connect(lambda _l: self._fps_menu().exec(QCursor.pos()))
         self.patch_label = row(1, tr("Patch"))
         self.proton_label = row(2, tr("Proton"))
         if not runner.needs_proton():
@@ -2132,9 +2191,8 @@ class MainWindow(QMainWindow):
         self._local_stopping = False
         self.local_watch = QTimer(self, interval=1_000, timeout=self._watch_local)
         # State and player count of a server elsewhere (the one on this PC has its own row).
-        self.remote_label = row(6, tr("Server"))
         self._row_keys = {lbl: g.itemAtPosition(r, 0).widget() for r, lbl in
-                          ((4, self.profile_label), (5, self.local_label), (6, self.remote_label))}
+                          ((4, self.profile_label), (5, self.local_label))}
         g.setColumnStretch(1, 1)
         from .mods_ui import job  # imports this module, so not at the top
         job().changed.connect(lambda: self.refresh_mods_state(online=False))
@@ -2378,7 +2436,6 @@ class MainWindow(QMainWindow):
         self.refresh_header()
 
     def refresh_header(self):
-        self.refresh_remote_state()
         ver = patch.game_version(self.cfg.game_dir) if self.cfg.game_dir else ""
         self.kicker.setText(tr('◆  GAME {ver}').format(ver=ver) if ver else tr("◆  GAME"))
         release = next((i.title for i in self.news_items if i.source == "Server"), "")
@@ -2401,37 +2458,10 @@ class MainWindow(QMainWindow):
             self.headsub.setText(tr('{name} · checking…').format(name=srv.name))
             return
         color = "#5fd38d" if st.online else "#ef6b6b"
-        state = st.describe() if st.online else (tr("server on this PC, not started") if srv.local_key
+        state = st.describe(ver) if st.online else (tr("server on this PC, not started") if srv.local_key
                                                   else tr("offline"))
         self.headsub.setText(f'<span style="color:{color}">●</span> {srv.name} · {state}')
         self.headsub.setToolTip("" if st.online else st.describe())
-
-    def refresh_remote_state(self):
-        """The "Server" row: online state and players of the selected server if it is not this PC."""
-        srv = self.current_server()
-        show = bool(srv and not srv.local_key)
-        for w in (self.remote_label, self._row_keys[self.remote_label]):
-            w.setVisible(show)
-        if not show:
-            return
-        st = self.statuses.get(srv.name)
-        if st is None:
-            self.remote_label.setText('<span style="color:#9aa0b0">●</span> ' + tr("checking…"))
-            self.remote_label.setToolTip("")
-        elif st.online:
-            if st.max_players >= 0:
-                text = tr("Online · {players}/{cap} players · {ms} ms").format(
-                    players=st.players, cap=st.max_players, ms=st.latency_ms)
-            elif st.players == 1:
-                text = tr("Online · 1 player · {ms} ms").format(ms=st.latency_ms)
-            else:
-                text = tr("Online · {players} players · {ms} ms").format(
-                    players=st.players, ms=st.latency_ms)
-            self.remote_label.setText('<span style="color:#5fd38d">●</span> ' + text)
-            self.remote_label.setToolTip(st.describe())
-        else:
-            self.remote_label.setText('<span style="color:#ef6b6b">●</span> ' + tr("Offline"))
-            self.remote_label.setToolTip(st.describe())
 
     # -- servers -----------------------------------------------------------------
     def _game_icon(self) -> QPixmap | None:
@@ -2620,9 +2650,33 @@ class MainWindow(QMainWindow):
             self.open_settings("Game")
 
     def refresh_game_state(self):
-        self.game_state.setText(game_state_text(self.cfg.game_dir, self.server_version))
+        self.game_state.setText(game_state_text(self.cfg.game_dir, self.server_version, mods.fps_max(self.cfg)))
         self.refresh_proton_state()
         self.update_play_state()
+
+    def _fps_menu(self) -> QMenu:
+        """The FPS limits to choose from, opened from the Game row."""
+        m = QMenu(self)
+        m.setAttribute(Qt.WA_DeleteOnClose)
+        now = mods.fps_max(self.cfg)
+        for fps in sorted({mods.FPS_GAME, *mods.FPS_CHOICES, now}):
+            act = m.addAction(f"{fps} FPS", lambda f=fps: self._set_fps(f))
+            act.setCheckable(True)
+            act.setChecked(fps == now)
+            act.setEnabled(self.proc is None and not self._launching)
+        m.addSeparator()
+        m.addAction(tr(VSYNC_NOTE)).setEnabled(False)
+        m.addAction(tr("Settings…"), lambda: self.open_settings("Game", "fps"))
+        return m
+
+    def _set_fps(self, fps: int):
+        self.cfg.set("fps_unlock", "1" if fps > mods.FPS_GAME else "0")
+        if fps > mods.FPS_GAME:
+            self.cfg.set("fps_limit", str(fps))
+        self.cfg.save()
+        self.refresh_game_state()
+        text = tr("max. {fps} FPS").format(fps=fps)
+        self.play_hint.setText(f"{text} · {tr(VSYNC_NOTE)}" if fps > mods.FPS_GAME else text)
 
     def refresh_proton_state(self):
         if not runner.needs_proton():
@@ -2683,6 +2737,7 @@ class MainWindow(QMainWindow):
         self.mods_label.setText(tr("⬇ installing {name}{percent}").format(name="GIMI / XXMI", percent=percent))
 
     def _show_mods_state(self, st):
+        self.refresh_game_state()  # its FPS limit depends on XXMI and GIMI
         if self.cfg.get("mods_enabled") != "1" or self._loader_updating and st.updates:
             return
         from .mods_ui import job
@@ -3102,7 +3157,8 @@ class MainWindow(QMainWindow):
         self.patch_info = info
         if info:
             check = tr("✔ verified") if info.source == "release" else tr("⚠ unverified custom file")
-            self.patch_label.setText(f"{info.short()}  {check}")
+            self.patch_label.setText(f"{info.tag} · {check}" if info.tag else check)
+            self.patch_label.setToolTip(f"sha256 {info.sha256}")
         else:
             self.patch_label.setText(tr("none available"))
         self.update_play_state()
@@ -3195,6 +3251,9 @@ class MainWindow(QMainWindow):
             if mods_loader:
                 with mods.LOADER_LOCK:  # an update begun at launcher start finishes first
                     pass
+                if mods.xxmi_launch_ready(mods_loader) and mods.configure_xxmi(
+                        mods_loader, gd, mods.fps_setting(cfg), runner.fullscreen(cfg.prefix, exe)):
+                    dotnet.ensure(progress=lambda text: self.progress.emit(tr(text)))
             if not runner.needs_proton():
                 return ""
             proton = chosen or runner.ensure_dwproton(progress=self.progress.emit)
@@ -3236,6 +3295,7 @@ class MainWindow(QMainWindow):
         note = ""
         elevated = elevation.needs_admin(gd)
         via = None
+        extra: dict[str, str] = {}
         self.session_via = None
         try:
             loader = self.cfg.get("mods_loader_dir")
@@ -3243,7 +3303,9 @@ class MainWindow(QMainWindow):
                 # XXMI starts the game itself and loads GIMI into it, then quits. On Windows it
                 # always asks for admin rights. Started directly it would lose the variables the
                 # patch needs (HK4E_PATCH_BLOCK_DISPATCH), so the helper below starts it.
-                mods.configure_xxmi(loader, gd)
+                if mods.configure_xxmi(loader, gd, mods.fps_setting(self.cfg),
+                                       runner.fullscreen(self.cfg.prefix, exe)):
+                    extra = dotnet.env()
                 via = mods.xxmi_command(loader)
                 elevated = elevated or os.name == "nt"
             if elevated:
@@ -3252,12 +3314,12 @@ class MainWindow(QMainWindow):
                 note = self._start_browser_redirect(srv)
                 self.session_via = bool(via)
                 self.proc = elevation.start_session(gd, exe, self.patch_info.path, self.patch_info.sha256,
-                                                    srv.address, runner.game_env(srv), via)
+                                                    srv.address, {**runner.game_env(srv), **extra}, via)
             else:
                 patch.apply(gd, self.patch_info, srv.address)
                 note = self._start_browser_redirect(srv)
                 try:
-                    self.proc = runner.launch(self.cfg, srv, exe, proton, via)
+                    self.proc = runner.launch(self.cfg, srv, exe, proton, via, extra)
                 except runner.AdminRequired:
                     # The helper hands the patch its settings; a plain elevated start loses them.
                     elevated = True
@@ -3330,7 +3392,8 @@ class MainWindow(QMainWindow):
             self._stop_browser_redirect()
             if os.name == "nt" and self.session_via is not None:
                 self._session_ended(code)
-            self.play_hint.setText(tr('Game exited (code {code})').format(code=code) + (tr(" · original files restored") if restored else ""))
+            self.play_hint.setText(tr("Game closed") if code == 0 else tr('Game exited (code {code})').format(code=code)
+                                   + (tr(" · original files restored") if restored else ""))
             self.update_play_state()
 
     def _session_ended(self, code: int):
@@ -3358,11 +3421,13 @@ class MainWindow(QMainWindow):
             self.dimmer.hide()
             dlg.deleteLater()
 
-    def open_settings(self, page: str = "General"):
+    def open_settings(self, page: str = "General", part: str = ""):
         if self.proc or self._launching:
             QMessageBox.information(self, APP_NAME, tr("Close the game before changing settings."))
             return
         dlg = SettingsDialog(self, self.cfg, page)
+        if part == "fps":
+            QTimer.singleShot(0, dlg, dlg.show_fps)  # once it is open and has its size
         self.dimmer.raise_()
         self.dimmer.show()
         try:

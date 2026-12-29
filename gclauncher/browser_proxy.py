@@ -472,6 +472,14 @@ class _Reg:
         del self.lines[start:end]
 
 
+def prefix_value(prefix: Path, key: str, name: str) -> str | None:
+    """A value from the prefix's user.reg as Wine writes it, None if it is not there."""
+    try:
+        return _Reg(_user_reg(prefix).read_text(encoding="utf-8", errors="replace")).get(key, name)
+    except OSError:
+        return None
+
+
 def _ca_reg_key() -> str:
     der = _ca_der()
     return _ROOT_CERTS + "\\\\" + hashlib.sha1(der).hexdigest().upper()

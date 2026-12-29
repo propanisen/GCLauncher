@@ -20,15 +20,18 @@ class Status:
     max_players: int = -1
     error: str = ""
 
-    def describe(self) -> str:
+    def describe(self, game: str = "") -> str:
+        """One line for the player; the server's game version is left out if it is the same as game."""
         if not self.online:
             return tr("offline ({error})").format(error=self.error) if self.error else tr("offline")
-        parts = [tr("online · {ms} ms").format(ms=self.latency_ms)]
-        if self.version:
-            parts.append(tr("game {version}").format(version=self.version))
-        cap = "∞" if self.max_players < 0 else str(self.max_players)
-        parts.append(tr("{players}/{cap} players").format(players=self.players, cap=cap))
-        return " · ".join(parts)
+        if self.max_players >= 0:
+            text = tr("Online · {players}/{cap} players · {ms} ms").format(
+                players=self.players, cap=self.max_players, ms=self.latency_ms)
+        elif self.players == 1:
+            text = tr("Online · 1 player · {ms} ms").format(ms=self.latency_ms)
+        else:
+            text = tr("Online · {players} players · {ms} ms").format(players=self.players, ms=self.latency_ms)
+        return text + (" · " + tr("game {version}").format(version=self.version) if self.version and self.version != game else "")
 
 
 def probe(server: Server, timeout: float = 3.0) -> Status:

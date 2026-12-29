@@ -369,7 +369,7 @@
  "This is version {ver}; the server needs {GAME_VERSION}": "バージョン {ver} です。サーバーには {GAME_VERSION} が必要です",
  "This mod has no .zip, .7z or .rar file to install. Open it on GameBanana instead.": "このMODにはインストールできる .zip / .7z / .rar ファイルがありません。GameBanana で開いてください。",
  "Ticked mods are on. A mod that is off stays in the folder as DISABLED_<name> and the mod loader skips it.": "チェックしたMODが有効です。無効にしたMODは DISABLED_<名前> としてフォルダーに残り、ローダーに読み込まれません。",
- "Unofficial fan-made tool for private servers you run yourself. Not affiliated with or endorsed by HoYoverse / miHoYo. Never use your official account credentials with a private server.": "自分で運営するプライベートサーバー向けの、非公式のファンメイドツールです。HoYoverse / miHoYo とは一切関係なく、承認も受けていません。公式アカウントのログイン情報は、プライベートサーバーで絶対に使用しないでください。",
+ "Unofficial fan-made tool for private servers you run yourself. Never use your official account credentials with a private server.": "自分で運営するプライベートサーバー向けの、非公式のファンメイドツールです。公式アカウントのログイン情報は、プライベートサーバーで絶対に使用しないでください。",
  "Unpacking…": "展開中…",
  "Update XXMI": "XXMI を更新",
  "Update failed: {msg}": "アップデートに失敗しました：{msg}",
@@ -429,7 +429,6 @@
  "offline": "オフライン",
  "offline ({error})": "オフライン（{error}）",
  "on, loader folder not set yet": "オン（ローダーのフォルダーは未設定）",
- "online · {ms} ms": "オンライン · {ms} ms",
  "resources": "リソース",
  "running": "実行中",
  "server on this PC": "この PC のサーバー",
@@ -452,7 +451,6 @@
  "{name} · checking…": "{name} · 確認中…",
  "{n} mature mods hidden.": "成人向けMODを {n} 件非表示にしました。",
  "{n} saved": "{n} 枚保存済み",
- "{players}/{cap} players": "{players}/{cap} 人",
  "{where} · tested in the game": "{where} · ゲーム内で動作確認済み",
  "↻  Restart to v{version}": "↻  再起動して v{version} に更新",
  "◆  GAME": "◆  ゲーム",
@@ -560,5 +558,11 @@
  "It is moved from {old} to {new}; servers for {old} cannot open it any more. A copy of the old state is kept.": "{old} から {new} に移行し、{old} 用のサーバーでは開けなくなります。以前の状態のコピーは残ります。",
  "Creating the server…": "サーバーを作成中…",
  "Download the server files first": "先にサーバーファイルをダウンロードしてください",
- "Could not look for updates: {e}": "更新を確認できませんでした: {e}"
+ "Could not look for updates: {e}": "更新を確認できませんでした: {e}",
+ "More than 60 FPS, up to": "60 FPS を超える上限",
+ "Uses the FPS unlocker of XXMI, so it only works with mods on. Turn V-Sync off in the game's graphics settings. The first start downloads .NET 8 from Microsoft (70 MB).": "XXMI の FPS アンロッカーを使うため、Mod が有効なときだけ機能します。ゲームのグラフィック設定で垂直同期をオフにしてください。初回起動時に Microsoft から .NET 8(70 MB)をダウンロードします。",
+ "Downloading .NET 8…": ".NET 8 をダウンロード中…",
+ "max. {fps} FPS": "最大 {fps} FPS",
+ "Game closed": "ゲームを終了しました",
+ "Above 60 FPS: turn V-Sync off in the game": "60 FPS を超える場合はゲーム内で V-Sync をオフにしてください"
 }

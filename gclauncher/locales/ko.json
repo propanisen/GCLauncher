@@ -367,7 +367,7 @@
  "This is version {ver}; the server needs {GAME_VERSION}": "버전 {ver}입니다. 서버에는 {GAME_VERSION}이 필요합니다",
  "This mod has no .zip, .7z or .rar file to install. Open it on GameBanana instead.": "이 모드에는 설치할 .zip, .7z, .rar 파일이 없습니다. GameBanana에서 여세요.",
  "Ticked mods are on. A mod that is off stays in the folder as DISABLED_<name> and the mod loader skips it.": "체크한 모드가 켜집니다. 끈 모드는 DISABLED_<이름>으로 폴더에 남고 로더가 건너뜁니다.",
- "Unofficial fan-made tool for private servers you run yourself. Not affiliated with or endorsed by HoYoverse / miHoYo. Never use your official account credentials with a private server.": "직접 운영하는 사설 서버를 위한 비공식 팬메이드 도구입니다. HoYoverse / miHoYo와 관련이 없으며 승인받지 않았습니다. 사설 서버에 공식 계정 정보를 절대 사용하지 마세요.",
+ "Unofficial fan-made tool for private servers you run yourself. Never use your official account credentials with a private server.": "직접 운영하는 사설 서버를 위한 비공식 팬메이드 도구입니다. 사설 서버에 공식 계정 정보를 절대 사용하지 마세요.",
  "Unpacking…": "압축 해제 중…",
  "Update XXMI": "XXMI 업데이트",
  "Update failed: {msg}": "업데이트 실패: {msg}",
@@ -427,7 +427,6 @@
  "offline": "오프라인",
  "offline ({error})": "오프라인 ({error})",
  "on, loader folder not set yet": "켬, 로더 폴더는 아직 설정하지 않음",
- "online · {ms} ms": "온라인 · {ms}ms",
  "resources": "리소스",
  "running": "실행 중",
  "server on this PC": "이 PC의 서버",
@@ -450,7 +449,6 @@
  "{name} · checking…": "{name} · 확인 중…",
  "{n} mature mods hidden.": "성인용 모드 {n}개를 숨겼습니다.",
  "{n} saved": "{n}장 저장됨",
- "{players}/{cap} players": "{players}/{cap}명",
  "{where} · tested in the game": "{where} · 게임에서 확인함",
  "↻  Restart to v{version}": "↻  다시 시작하여 v{version} 적용",
  "◆  GAME": "◆  게임",
@@ -558,5 +556,11 @@
  "It is moved from {old} to {new}; servers for {old} cannot open it any more. A copy of the old state is kept.": "{old}에서 {new}(으)로 이동하며 {old}용 서버에서는 더 이상 열 수 없습니다. 이전 상태의 사본은 보관됩니다.",
  "Creating the server…": "서버 만드는 중…",
  "Download the server files first": "먼저 서버 파일을 다운로드하세요",
- "Could not look for updates: {e}": "업데이트를 확인할 수 없습니다: {e}"
+ "Could not look for updates: {e}": "업데이트를 확인할 수 없습니다: {e}",
+ "More than 60 FPS, up to": "60 FPS 초과, 최대",
+ "Uses the FPS unlocker of XXMI, so it only works with mods on. Turn V-Sync off in the game's graphics settings. The first start downloads .NET 8 from Microsoft (70 MB).": "XXMI의 FPS 제한 해제 기능을 사용하므로 모드가 켜져 있을 때만 작동합니다. 게임의 그래픽 설정에서 수직 동기화를 끄세요. 처음 시작할 때 Microsoft에서 .NET 8(70 MB)을 다운로드합니다.",
+ "Downloading .NET 8…": ".NET 8 다운로드 중…",
+ "max. {fps} FPS": "최대 {fps} FPS",
+ "Game closed": "게임이 종료되었습니다",
+ "Above 60 FPS: turn V-Sync off in the game": "60 FPS 초과: 게임에서 V-Sync를 끄세요"
 }

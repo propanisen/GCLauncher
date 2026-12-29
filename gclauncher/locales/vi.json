@@ -363,7 +363,7 @@
  "This is version {ver}; the server needs {GAME_VERSION}": "Đây là bản {ver}; máy chủ cần bản {GAME_VERSION}",
  "This mod has no .zip, .7z or .rar file to install. Open it on GameBanana instead.": "Mod này không có tệp .zip, .7z hoặc .rar để cài đặt. Hãy mở trên GameBanana.",
  "Ticked mods are on. A mod that is off stays in the folder as DISABLED_<name> and the mod loader skips it.": "Mod được đánh dấu sẽ bật. Mod bị tắt vẫn nằm trong thư mục dưới tên DISABLED_<tên> và trình tải sẽ bỏ qua.",
- "Unofficial fan-made tool for private servers you run yourself. Not affiliated with or endorsed by HoYoverse / miHoYo. Never use your official account credentials with a private server.": "Công cụ không chính thức do người hâm mộ làm, dành cho máy chủ riêng bạn tự vận hành. Không liên kết hay được bảo trợ bởi HoYoverse / miHoYo. Tuyệt đối không dùng thông tin đăng nhập tài khoản chính thức trên máy chủ riêng.",
+ "Unofficial fan-made tool for private servers you run yourself. Never use your official account credentials with a private server.": "Công cụ không chính thức do người hâm mộ làm, dành cho máy chủ riêng bạn tự vận hành. Tuyệt đối không dùng thông tin đăng nhập tài khoản chính thức trên máy chủ riêng.",
  "Unpacking…": "Đang giải nén…",
  "Update XXMI": "Cập nhật XXMI",
  "Update failed: {msg}": "Cập nhật thất bại: {msg}",
@@ -421,7 +421,6 @@
  "offline": "ngoại tuyến",
  "offline ({error})": "ngoại tuyến ({error})",
  "on, loader folder not set yet": "bật, chưa đặt thư mục trình tải",
- "online · {ms} ms": "trực tuyến · {ms} ms",
  "resources": "tài nguyên",
  "running": "đang chạy",
  "server on this PC": "máy chủ trên PC này",
@@ -444,7 +443,6 @@
  "{name} · checking…": "{name} · đang kiểm tra…",
  "{n} mature mods hidden.": "Đã ẩn {n} mod người lớn.",
  "{n} saved": "Đã lưu {n}",
- "{players}/{cap} players": "{players}/{cap} người chơi",
  "{where} · tested in the game": "{where} · đã thử trong game",
  "↻  Restart to v{version}": "↻  Khởi động lại với v{version}",
  "⚠ unverified custom file": "⚠ tệp tùy chỉnh chưa xác minh",
@@ -550,5 +548,11 @@
  "It is moved from {old} to {new}; servers for {old} cannot open it any more. A copy of the old state is kept.": "Bản lưu chuyển từ {old} sang {new}; máy chủ cho {old} không mở được nữa. Một bản sao trạng thái cũ được giữ lại.",
  "Creating the server…": "Đang tạo máy chủ…",
  "Download the server files first": "Hãy tải tệp máy chủ trước",
- "Could not look for updates: {e}": "Không thể kiểm tra bản cập nhật: {e}"
+ "Could not look for updates: {e}": "Không thể kiểm tra bản cập nhật: {e}",
+ "More than 60 FPS, up to": "Trên 60 FPS, tối đa",
+ "Uses the FPS unlocker of XXMI, so it only works with mods on. Turn V-Sync off in the game's graphics settings. The first start downloads .NET 8 from Microsoft (70 MB).": "Dùng công cụ mở khóa FPS của XXMI nên chỉ hoạt động khi bật mod. Hãy tắt V-Sync trong cài đặt đồ họa của trò chơi. Lần khởi động đầu tiên sẽ tải .NET 8 từ Microsoft (70 MB).",
+ "Downloading .NET 8…": "Đang tải .NET 8…",
+ "max. {fps} FPS": "tối đa {fps} FPS",
+ "Game closed": "Đã đóng trò chơi",
+ "Above 60 FPS: turn V-Sync off in the game": "Trên 60 FPS: tắt V-Sync trong trò chơi"
 }

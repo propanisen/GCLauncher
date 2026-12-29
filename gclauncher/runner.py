@@ -180,7 +180,22 @@ def prepare_prefix(cfg: Config, server: Server, proton: str, timeout: float = 60
         raise RunnerError(f"creating the Wine prefix failed (see {paths.GAME_LOG})")
 
 
-def launch(cfg: Config, server: Server, exe: Path, proton: str, via: list[str] | None = None):
+def fullscreen(prefix: Path, exe: Path) -> bool:
+    """Whether the game was last played in full screen (what it starts with when nothing was saved)."""
+    name = "Screenmanager Is Fullscreen mode_h3981298716"
+    game = "Genshin Impact" if exe.name == "GenshinImpact.exe" else "原神"
+    if paths.WINDOWS:
+        from . import windows_proxy
+        value = windows_proxy._read("Software\\miHoYo\\" + game, name)
+        return value is None or value[0] != 0
+    from . import browser_proxy
+    wine = "".join(c if c.isascii() else f"\\x{ord(c):04x}" for c in game)
+    value = browser_proxy.prefix_value(prefix, "Software\\\\miHoYo\\\\" + wine, name)
+    return value != "dword:00000000"
+
+
+def launch(cfg: Config, server: Server, exe: Path, proton: str, via: list[str] | None = None,
+           extra_env: dict[str, str] | None = None):
     """Start the game; returns a process object with poll() and returncode.
 
     via: a command that starts the game instead (XXMI with mods). Linux only: on Windows XXMI
@@ -198,7 +213,7 @@ def launch(cfg: Config, server: Server, exe: Path, proton: str, via: list[str] |
     return subprocess.Popen(
         [umu, *cmd],
         cwd=Path(cmd[0]).parent,
-        env=build_env(cfg, server, proton),
+        env={**build_env(cfg, server, proton), **(extra_env or {})},
         stdout=log,
         stderr=subprocess.STDOUT,
         start_new_session=True,

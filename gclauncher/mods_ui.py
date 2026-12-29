@@ -505,12 +505,19 @@ class ModsDialog(QDialog):
             top.addWidget(b)
         top.addStretch()
         # The mod loader in one line; its settings open below on request.
-        self.loader_btn = QPushButton(objectName="ghost")
-        self.loader_btn.setIcon(svg_icon("gear", INK))
+        self.loader_btn = QPushButton(tr("Mod loader"), objectName="ghost")
+        self.loader_btn.setIconSize(QSize(18, 18))
+        self.loader_btn.setStyleSheet("QPushButton#ghost { padding-left: 14px; padding-right: 38px; }")
+        self.loader_arrow = QLabel()
+        self.loader_arrow.setAttribute(Qt.WA_TransparentForMouseEvents)
+        inside = QHBoxLayout(self.loader_btn)
+        inside.setContentsMargins(0, 0, 14, 0)
+        inside.addStretch()
+        inside.addWidget(self.loader_arrow)
         self.loader_btn.setCursor(Qt.PointingHandCursor)
         self.loader_btn.setToolTip(tr("Mod loader settings"))
         self.loader_btn.clicked.connect(lambda: self._show_loader(not self.loader_box.isVisible()))
-        top.addWidget(self.loader_btn)
+        top.addWidget(self.loader_btn, 0, Qt.AlignRight)  # as wide as its text, not as the layout inside
         close = QToolButton(objectName="close")
         close.setIcon(svg_icon("close", INK))
         close.setIconSize(QSize(20, 20))
@@ -797,8 +804,8 @@ class ModsDialog(QDialog):
 
     def _show_loader(self, show: bool):
         self.loader_box.setVisible(show)
-        mark = "✓ " if self._loader_ok() else "⚠ "
-        self.loader_btn.setText(mark + tr("Mod loader") + ("  ▴" if show else "  ▾"))
+        self.loader_btn.setIcon(svg_icon("check", "#5fd38d") if self._loader_ok() else svg_icon("alert", "#f5b83d"))
+        self.loader_arrow.setPixmap(svg_icon("up" if show else "down", MUTED).pixmap(QSize(16, 16)))
 
     def _loader_ok(self) -> bool:
         text = self._loader()

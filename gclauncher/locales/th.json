@@ -367,7 +367,7 @@
  "This is version {ver}; the server needs {GAME_VERSION}": "พบเวอร์ชัน {ver} แต่เซิร์ฟเวอร์ต้องใช้ {GAME_VERSION}",
  "This mod has no .zip, .7z or .rar file to install. Open it on GameBanana instead.": "ม็อดนี้ไม่มีไฟล์ .zip, .7z หรือ .rar ให้ติดตั้ง โปรดเปิดใน GameBanana แทน",
  "Ticked mods are on. A mod that is off stays in the folder as DISABLED_<name> and the mod loader skips it.": "ม็อดที่ติ๊กไว้จะเปิดใช้งาน ม็อดที่ปิดจะยังอยู่ในโฟลเดอร์เป็น DISABLED_<ชื่อ> และตัวโหลดจะข้ามไป",
- "Unofficial fan-made tool for private servers you run yourself. Not affiliated with or endorsed by HoYoverse / miHoYo. Never use your official account credentials with a private server.": "เครื่องมือไม่เป็นทางการที่แฟน ๆ สร้างขึ้น สำหรับเซิร์ฟเวอร์ส่วนตัวที่คุณรันเอง ไม่มีส่วนเกี่ยวข้องหรือได้รับการรับรองจาก HoYoverse / miHoYo ห้ามใช้ข้อมูลเข้าสู่ระบบของบัญชีทางการกับเซิร์ฟเวอร์ส่วนตัวเด็ดขาด",
+ "Unofficial fan-made tool for private servers you run yourself. Never use your official account credentials with a private server.": "เครื่องมือไม่เป็นทางการที่แฟน ๆ สร้างขึ้น สำหรับเซิร์ฟเวอร์ส่วนตัวที่คุณรันเอง ห้ามใช้ข้อมูลเข้าสู่ระบบของบัญชีทางการกับเซิร์ฟเวอร์ส่วนตัวเด็ดขาด",
  "Unpacking…": "กำลังแตกไฟล์…",
  "Update XXMI": "อัปเดต XXMI",
  "Update failed: {msg}": "อัปเดตไม่สำเร็จ: {msg}",
@@ -426,7 +426,6 @@
  "offline": "ออฟไลน์",
  "offline ({error})": "ออฟไลน์ ({error})",
  "on, loader folder not set yet": "เปิด ยังไม่ได้ตั้งโฟลเดอร์ตัวโหลด",
- "online · {ms} ms": "ออนไลน์ · {ms} ms",
  "resources": "รีซอร์ส",
  "running": "กำลังทำงาน",
  "server on this PC": "เซิร์ฟเวอร์บนพีซีนี้",
@@ -449,7 +448,6 @@
  "{name} · checking…": "{name} · กำลังตรวจสอบ…",
  "{n} mature mods hidden.": "ซ่อนม็อดสำหรับผู้ใหญ่ {n} รายการ",
  "{n} saved": "บันทึกไว้ {n} ภาพ",
- "{players}/{cap} players": "ผู้เล่น {players}/{cap}",
  "{where} · tested in the game": "{where} · ทดสอบในเกมแล้ว",
  "↻  Restart to v{version}": "↻  รีสตาร์ทเป็น v{version}",
  "◆  GAME": "◆  เกม",
@@ -557,5 +555,11 @@
  "It is moved from {old} to {new}; servers for {old} cannot open it any more. A copy of the old state is kept.": "เซฟจะย้ายจาก {old} เป็น {new} เซิร์ฟเวอร์สำหรับ {old} จะเปิดไม่ได้อีก ระบบเก็บสำเนาสถานะเดิมไว้",
  "Creating the server…": "กำลังสร้างเซิร์ฟเวอร์…",
  "Download the server files first": "ดาวน์โหลดไฟล์เซิร์ฟเวอร์ก่อน",
- "Could not look for updates: {e}": "ตรวจหาอัปเดตไม่ได้: {e}"
+ "Could not look for updates: {e}": "ตรวจหาอัปเดตไม่ได้: {e}",
+ "More than 60 FPS, up to": "เกิน 60 FPS สูงสุด",
+ "Uses the FPS unlocker of XXMI, so it only works with mods on. Turn V-Sync off in the game's graphics settings. The first start downloads .NET 8 from Microsoft (70 MB).": "ใช้ตัวปลดล็อก FPS ของ XXMI จึงใช้ได้เฉพาะเมื่อเปิดม็อดเท่านั้น ปิด V-Sync ในการตั้งค่ากราฟิกของเกม การเริ่มครั้งแรกจะดาวน์โหลด .NET 8 จาก Microsoft (70 MB)",
+ "Downloading .NET 8…": "กำลังดาวน์โหลด .NET 8…",
+ "max. {fps} FPS": "สูงสุด {fps} FPS",
+ "Game closed": "ปิดเกมแล้ว",
+ "Above 60 FPS: turn V-Sync off in the game": "เกิน 60 FPS: ปิด V-Sync ในเกม"
 }

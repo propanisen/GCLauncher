@@ -369,7 +369,7 @@
  "This is version {ver}; the server needs {GAME_VERSION}": "当前版本为 {ver}，服务器需要 {GAME_VERSION}",
  "This mod has no .zip, .7z or .rar file to install. Open it on GameBanana instead.": "此模组没有可安装的 .zip、.7z 或 .rar 文件，请在 GameBanana 中打开。",
  "Ticked mods are on. A mod that is off stays in the folder as DISABLED_<name> and the mod loader skips it.": "勾选的模组已启用。停用的模组会以 DISABLED_<名称> 留在文件夹中，加载器会跳过它。",
- "Unofficial fan-made tool for private servers you run yourself. Not affiliated with or endorsed by HoYoverse / miHoYo. Never use your official account credentials with a private server.": "非官方的粉丝自制工具，仅适用于你自己搭建的私人服务器。与 HoYoverse / 米哈游无关，也未获得其认可。切勿在私人服务器上使用官方账号的登录信息。",
+ "Unofficial fan-made tool for private servers you run yourself. Never use your official account credentials with a private server.": "非官方的粉丝自制工具，仅适用于你自己搭建的私人服务器。切勿在私人服务器上使用官方账号的登录信息。",
  "Unpacking…": "正在解压…",
  "Update XXMI": "更新 XXMI",
  "Update failed: {msg}": "更新失败：{msg}",
@@ -429,7 +429,6 @@
  "offline": "离线",
  "offline ({error})": "离线（{error}）",
  "on, loader folder not set yet": "开启，尚未设置加载器文件夹",
- "online · {ms} ms": "在线 · {ms} ms",
  "resources": "资源",
  "running": "运行中",
  "server on this PC": "本机服务器",
@@ -452,7 +451,6 @@
  "{name} · checking…": "{name} · 正在检查…",
  "{n} mature mods hidden.": "已隐藏 {n} 个成人模组。",
  "{n} saved": "已保存 {n} 张",
- "{players}/{cap} players": "{players}/{cap} 名玩家",
  "{where} · tested in the game": "{where} · 已在游戏中测试",
  "↻  Restart to v{version}": "↻  重启以更新到 v{version}",
  "◆  GAME": "◆  游戏",
@@ -560,5 +558,11 @@
  "It is moved from {old} to {new}; servers for {old} cannot open it any more. A copy of the old state is kept.": "存档将从 {old} 转到 {new}，适用于 {old} 的服务器将无法再打开。会保留旧状态的副本。",
  "Creating the server…": "正在创建服务器…",
  "Download the server files first": "请先下载服务器文件",
- "Could not look for updates: {e}": "无法检查更新：{e}"
+ "Could not look for updates: {e}": "无法检查更新：{e}",
+ "More than 60 FPS, up to": "超过 60 FPS,上限",
+ "Uses the FPS unlocker of XXMI, so it only works with mods on. Turn V-Sync off in the game's graphics settings. The first start downloads .NET 8 from Microsoft (70 MB).": "使用 XXMI 的 FPS 解锁器,因此仅在启用模组时有效。请在游戏的图像设置中关闭垂直同步。首次启动时会从 Microsoft 下载 .NET 8(70 MB)。",
+ "Downloading .NET 8…": "正在下载 .NET 8…",
+ "max. {fps} FPS": "最高 {fps} FPS",
+ "Game closed": "游戏已关闭",
+ "Above 60 FPS: turn V-Sync off in the game": "超过 60 FPS:请在游戏中关闭垂直同步"
 }

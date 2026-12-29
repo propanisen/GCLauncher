@@ -22,7 +22,8 @@ Pick a server, press play. Your game folder is never left modified.
 - **Safe patching** — the checksum-verified patch is in the game folder only while the game runs;
   an interrupted session is repaired on the next start.
 - **Mods** — browse [GameBanana](https://gamebanana.com/games/8552) by section, with its best
-  mods of the week, install with one click and switch mods on and off. The launcher sets up XXMI with GIMI for you ([mods](docs/mods.md)).
+  mods of the week, install with one click and switch mods on and off. The launcher sets up XXMI with GIMI for you, and with mods on the game can
+  run with more than 60 FPS ([mods](docs/mods.md)).
 - **Local server** — download, update, start and stop one or more servers on this PC, each with its own
   game version and save, with MongoDB, Java and backups ([local server](docs/local-server.md)).
 - **Account pages on your server** — **Register now** and **Forgot password** in the login window
@@ -115,5 +116,5 @@ at run time and belong to their authors.
 
 ---
 
-Unofficial fan project, not affiliated with HoYoverse. Never use the login of your official account
-on a private server.
+Unofficial fan-made tool for private servers you run yourself. Never use the login of your official
+account on a private server.

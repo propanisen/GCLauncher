@@ -457,11 +457,22 @@ def xxmi_errors(loader_dir: str | Path, lines: int = 12) -> str:
     return "\n".join(kept[-lines:])
 
 
-def configure_xxmi(loader_dir: str | Path, game_dir: Path) -> None:
+FPS_GAME = 60  # the highest limit in the game's own settings
+FPS_MIN, FPS_DEFAULT, FPS_MAX = 61, 120, 360
+FPS_CHOICES = (90, 120, 144, 165, 180, 240, 300, 360)
+
+
+def configure_xxmi(loader_dir: str | Path, game_dir: Path, fps: int | None = None,
+                   fullscreen: bool = False) -> bool:
     """Point XXMI's GIMI at the launcher's game folder and let it start the game directly.
 
     XXMI keeps its settings in "XXMI Launcher Config.json"; under Proton it sees Linux paths
     through Wine's Z: drive.
+
+    fps: the limit for XXMI's FPS unlocker, 0 = off (the game's own 60), None = as set in XXMI.
+    fullscreen: the unlocker starts the game with a window mode of its own (XXMI's default has no
+    window frame), so it is told the one the player uses in the game.
+    Returns whether the unlocker is on.
     """
     root = xxmi_root(loader_dir)
     if not root:
@@ -469,11 +480,45 @@ def configure_xxmi(loader_dir: str | Path, game_dir: Path) -> None:
     data = _xxmi_config(root)
     importer = data.setdefault("Importers", {}).setdefault("GIMI", {}).setdefault("Importer", {})
     folder = str(game_dir) if paths.WINDOWS else "Z:" + str(game_dir).replace("/", "\\")
-    if importer.get("game_folder") == folder and importer.get("game_launch") == "DIRECT":
-        return
-    importer["game_folder"] = folder
-    importer["game_launch"] = "DIRECT"
-    _write_xxmi_config(root, data)
+    wanted = {"game_folder": folder, "game_launch": "DIRECT"}
+    if fps is not None:
+        wanted["unlock_fps"] = fps > 0
+        if not paths.WINDOWS:
+            # XXMI's own choice (SHELL) looks for the game by name while the unlocker is still
+            # creating it; Wine then answers "invalid handle" and XXMI gives up without the mods.
+            wanted["start_method"] = "NATIVE" if fps > 0 else "SHELL"
+        if fps > 0:
+            wanted["unlock_fps_value"] = fps
+            wanted["window_mode"] = "FULLSCREEN" if fullscreen else "WINDOWED"
+    if any(importer.get(k) != v for k, v in wanted.items()):
+        importer.update(wanted)
+        _write_xxmi_config(root, data)
+    return bool(importer.get("unlock_fps"))
+
+
+def fps_setting(cfg) -> int | None:
+    """The launcher's FPS setting in the form configure_xxmi takes."""
+    if cfg.get("fps_unlock") not in ("0", "1"):
+        return None
+    if cfg.get("fps_unlock") == "0":
+        return 0
+    try:
+        return min(max(int(cfg.get("fps_limit")), FPS_MIN), FPS_MAX)
+    except ValueError:
+        return FPS_DEFAULT
+
+
+def fps_max(cfg) -> int:
+    """The highest FPS the game runs with, 0 without XXMI and GIMI or with mods off."""
+    loader = cfg.get("mods_loader_dir") if cfg.get("mods_enabled") == "1" else ""
+    if not loader or not xxmi_launch_ready(loader):
+        return 0
+    root = xxmi_root(loader)
+    fps = fps_setting(cfg)
+    if fps is None:
+        importer = _xxmi_config(root).get("Importers", {}).get("GIMI", {}).get("Importer", {})
+        fps = importer.get("unlock_fps_value", FPS_DEFAULT) if importer.get("unlock_fps") else 0
+    return fps or FPS_GAME
 
 
 # Held while XXMI or its packages are replaced, so two installs or a game start never meet.

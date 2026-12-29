@@ -367,7 +367,7 @@
  "This is version {ver}; the server needs {GAME_VERSION}": "Bulunan sürüm {ver}; sunucu {GAME_VERSION} gerektiriyor",
  "This mod has no .zip, .7z or .rar file to install. Open it on GameBanana instead.": "Bu modda yüklenecek .zip, .7z veya .rar dosyası yok. Bunun yerine GameBanana'da açın.",
  "Ticked mods are on. A mod that is off stays in the folder as DISABLED_<name> and the mod loader skips it.": "İşaretli modlar açıktır. Kapatılan mod klasörde DISABLED_<ad> olarak kalır ve yükleyici onu atlar.",
- "Unofficial fan-made tool for private servers you run yourself. Not affiliated with or endorsed by HoYoverse / miHoYo. Never use your official account credentials with a private server.": "Kendi çalıştırdığınız özel sunucular için hayranlar tarafından yapılmış resmî olmayan bir araçtır. HoYoverse / miHoYo ile bağlantılı değildir ve onlar tarafından onaylanmamıştır. Resmî hesap bilgilerinizi asla özel bir sunucuda kullanmayın.",
+ "Unofficial fan-made tool for private servers you run yourself. Never use your official account credentials with a private server.": "Kendi çalıştırdığınız özel sunucular için hayranlar tarafından yapılmış resmî olmayan bir araçtır. Resmî hesap bilgilerinizi asla özel bir sunucuda kullanmayın.",
  "Unpacking…": "Çıkarılıyor…",
  "Update XXMI": "XXMI'yi güncelle",
  "Update failed: {msg}": "Güncelleme başarısız: {msg}",
@@ -427,7 +427,6 @@
  "offline": "çevrimdışı",
  "offline ({error})": "çevrimdışı ({error})",
  "on, loader folder not set yet": "açık, yükleyici klasörü henüz ayarlanmadı",
- "online · {ms} ms": "çevrimiçi · {ms} ms",
  "resources": "kaynaklar",
  "running": "çalışıyor",
  "server on this PC": "bu bilgisayardaki sunucu",
@@ -450,7 +449,6 @@
  "{name} · checking…": "{name} · denetleniyor…",
  "{n} mature mods hidden.": "{n} yetişkin modu gizlendi.",
  "{n} saved": "{n} kayıtlı",
- "{players}/{cap} players": "{players}/{cap} oyuncu",
  "{where} · tested in the game": "{where} · oyunda test edildi",
  "↻  Restart to v{version}": "↻  v{version} ile yeniden başlat",
  "◆  GAME": "◆  OYUN",
@@ -558,5 +556,11 @@
  "It is moved from {old} to {new}; servers for {old} cannot open it any more. A copy of the old state is kept.": "Kayıt {old} sürümünden {new} sürümüne geçer; {old} sunucuları onu artık açamaz. Eski durumun bir kopyası saklanır.",
  "Creating the server…": "Sunucu oluşturuluyor…",
  "Download the server files first": "Önce sunucu dosyalarını indirin",
- "Could not look for updates: {e}": "Güncellemeler denetlenemedi: {e}"
+ "Could not look for updates: {e}": "Güncellemeler denetlenemedi: {e}",
+ "More than 60 FPS, up to": "60 FPS üzeri, en fazla",
+ "Uses the FPS unlocker of XXMI, so it only works with mods on. Turn V-Sync off in the game's graphics settings. The first start downloads .NET 8 from Microsoft (70 MB).": "XXMI'nin FPS kilidi açıcısını kullanır, bu yüzden yalnızca modlar açıkken çalışır. Oyunun grafik ayarlarında V-Sync'i kapatın. İlk başlatmada Microsoft'tan .NET 8 indirilir (70 MB).",
+ "Downloading .NET 8…": ".NET 8 indiriliyor…",
+ "max. {fps} FPS": "en fazla {fps} FPS",
+ "Game closed": "Oyun kapatıldı",
+ "Above 60 FPS: turn V-Sync off in the game": "60 FPS üzeri: oyunda V-Sync'i kapatın"
 }

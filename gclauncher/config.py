@@ -49,6 +49,8 @@ DEFAULTS = {
     "android_mirror": "",
     "mods_enabled": "0",  # show the Mods button (asked in the setup assistant)
     "mods_loader_dir": "",  # 3DMigoto loader (XXMI / GIMI) folder; mods go to its Mods folder
+    "fps_unlock": "",  # more than 60 FPS with mods: 1, 0, or empty = what is set in XXMI itself
+    "fps_limit": "120",
     "mods_mature": "0",  # show GameBanana mods marked as mature  # folder with the Android game data the local server shares
     "setup_done": "0",
     "language": "auto",  # a code from i18n.LANGUAGES; auto = the system's language  # the first-run assistant was finished (or the setup predates it)

@@ -348,7 +348,7 @@
  "This is version {ver}; the server needs {GAME_VERSION}": "Versi {ver} terdeteksi; server memerlukan {GAME_VERSION}",
  "This mod has no .zip, .7z or .rar file to install. Open it on GameBanana instead.": "Mod ini tidak punya file .zip, .7z, atau .rar untuk diinstal. Buka di GameBanana saja.",
  "Ticked mods are on. A mod that is off stays in the folder as DISABLED_<name> and the mod loader skips it.": "Mod yang dicentang aktif. Mod yang dinonaktifkan tetap ada di folder sebagai DISABLED_<nama> dan dilewati oleh pemuat.",
- "Unofficial fan-made tool for private servers you run yourself. Not affiliated with or endorsed by HoYoverse / miHoYo. Never use your official account credentials with a private server.": "Alat tidak resmi buatan penggemar untuk server privat yang Anda jalankan sendiri. Tidak berafiliasi dengan atau didukung oleh HoYoverse / miHoYo. Jangan pernah memakai kredensial akun resmi Anda di server privat.",
+ "Unofficial fan-made tool for private servers you run yourself. Never use your official account credentials with a private server.": "Alat tidak resmi buatan penggemar untuk server privat yang Anda jalankan sendiri. Jangan pernah memakai kredensial akun resmi Anda di server privat.",
  "Unpacking…": "Mengekstrak…",
  "Update XXMI": "Perbarui XXMI",
  "Update failed: {msg}": "Pembaruan gagal: {msg}",
@@ -427,7 +427,6 @@
  "{name} · checking…": "{name} · memeriksa…",
  "{n} mature mods hidden.": "{n} mod dewasa disembunyikan.",
  "{n} saved": "{n} tersimpan",
- "{players}/{cap} players": "{players}/{cap} pemain",
  "{where} · tested in the game": "{where} · diuji di dalam game",
  "↻  Restart to v{version}": "↻  Mulai ulang ke v{version}",
  "⚠ unverified custom file": "⚠ file kustom belum diverifikasi",
@@ -533,5 +532,11 @@
  "It is moved from {old} to {new}; servers for {old} cannot open it any more. A copy of the old state is kept.": "Data dipindahkan dari {old} ke {new}; server untuk {old} tidak dapat membukanya lagi. Salinan keadaan lama disimpan.",
  "Creating the server…": "Membuat server…",
  "Download the server files first": "Unduh file server terlebih dahulu",
- "Could not look for updates: {e}": "Tidak dapat mencari pembaruan: {e}"
+ "Could not look for updates: {e}": "Tidak dapat mencari pembaruan: {e}",
+ "More than 60 FPS, up to": "Lebih dari 60 FPS, hingga",
+ "Uses the FPS unlocker of XXMI, so it only works with mods on. Turn V-Sync off in the game's graphics settings. The first start downloads .NET 8 from Microsoft (70 MB).": "Memakai pembuka batas FPS dari XXMI, jadi hanya berfungsi saat mod aktif. Matikan V-Sync di pengaturan grafis game. Saat pertama dimulai, .NET 8 diunduh dari Microsoft (70 MB).",
+ "Downloading .NET 8…": "Mengunduh .NET 8…",
+ "max. {fps} FPS": "maks. {fps} FPS",
+ "Game closed": "Game ditutup",
+ "Above 60 FPS: turn V-Sync off in the game": "Di atas 60 FPS: matikan V-Sync di game"
 }

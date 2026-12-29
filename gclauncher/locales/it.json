@@ -354,7 +354,7 @@
  "This is version {ver}; the server needs {GAME_VERSION}": "Trovata la versione {ver}; il server richiede la {GAME_VERSION}",
  "This mod has no .zip, .7z or .rar file to install. Open it on GameBanana instead.": "Questa mod non ha file .zip, .7z o .rar da installare. Aprila invece su GameBanana.",
  "Ticked mods are on. A mod that is off stays in the folder as DISABLED_<name> and the mod loader skips it.": "Le mod spuntate sono attive. Una mod disattivata resta nella cartella come DISABLED_<nome> e il caricatore la ignora.",
- "Unofficial fan-made tool for private servers you run yourself. Not affiliated with or endorsed by HoYoverse / miHoYo. Never use your official account credentials with a private server.": "Strumento non ufficiale creato da fan, per server privati gestiti da te. Non affiliato né approvato da HoYoverse / miHoYo. Non usare mai le credenziali del tuo account ufficiale su un server privato.",
+ "Unofficial fan-made tool for private servers you run yourself. Never use your official account credentials with a private server.": "Strumento non ufficiale creato da fan, per server privati gestiti da te. Non usare mai le credenziali del tuo account ufficiale su un server privato.",
  "Unpacking…": "Estrazione…",
  "Update XXMI": "Aggiorna XXMI",
  "Update failed: {msg}": "Aggiornamento non riuscito: {msg}",
@@ -434,7 +434,6 @@
  "{name} · checking…": "{name} · verifica…",
  "{n} mature mods hidden.": "{n} mod per adulti nascoste.",
  "{n} saved": "{n} salvate",
- "{players}/{cap} players": "{players}/{cap} giocatori",
  "{where} · tested in the game": "{where} · testato in gioco",
  "↻  Restart to v{version}": "↻  Riavvia con v{version}",
  "◆  GAME": "◆  GIOCO",
@@ -542,5 +541,11 @@
  "It is moved from {old} to {new}; servers for {old} cannot open it any more. A copy of the old state is kept.": "Passa dalla {old} alla {new}; i server per la {old} non potranno più aprirlo. Viene conservata una copia dello stato precedente.",
  "Creating the server…": "Creazione del server…",
  "Download the server files first": "Scarica prima i file del server",
- "Could not look for updates: {e}": "Impossibile cercare aggiornamenti: {e}"
+ "Could not look for updates: {e}": "Impossibile cercare aggiornamenti: {e}",
+ "More than 60 FPS, up to": "Più di 60 FPS, fino a",
+ "Uses the FPS unlocker of XXMI, so it only works with mods on. Turn V-Sync off in the game's graphics settings. The first start downloads .NET 8 from Microsoft (70 MB).": "Usa lo sblocco FPS di XXMI, quindi funziona solo con le mod attive. Disattiva il V-Sync nelle impostazioni grafiche del gioco. Il primo avvio scarica .NET 8 da Microsoft (70 MB).",
+ "Downloading .NET 8…": "Download di .NET 8…",
+ "max. {fps} FPS": "max {fps} FPS",
+ "Game closed": "Gioco chiuso",
+ "Above 60 FPS: turn V-Sync off in the game": "Oltre 60 FPS: disattiva V-Sync nel gioco"
 }

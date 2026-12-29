@@ -367,7 +367,7 @@
  "This is version {ver}; the server needs {GAME_VERSION}": "Найдена версия {ver}; серверу нужна {GAME_VERSION}",
  "This mod has no .zip, .7z or .rar file to install. Open it on GameBanana instead.": "У этого мода нет файла .zip, .7z или .rar для установки. Откройте его на GameBanana.",
  "Ticked mods are on. A mod that is off stays in the folder as DISABLED_<name> and the mod loader skips it.": "Отмеченные моды включены. Выключенный мод остаётся в папке как DISABLED_<имя>, и загрузчик его пропускает.",
- "Unofficial fan-made tool for private servers you run yourself. Not affiliated with or endorsed by HoYoverse / miHoYo. Never use your official account credentials with a private server.": "Неофициальный фанатский инструмент для частных серверов, которые вы запускаете сами. Не связан с HoYoverse / miHoYo и не одобрен ими. Никогда не используйте данные официального аккаунта на частном сервере.",
+ "Unofficial fan-made tool for private servers you run yourself. Never use your official account credentials with a private server.": "Неофициальный фанатский инструмент для частных серверов, которые вы запускаете сами. Никогда не используйте данные официального аккаунта на частном сервере.",
  "Unpacking…": "Распаковка…",
  "Update XXMI": "Обновить XXMI",
  "Update failed: {msg}": "Не удалось обновить: {msg}",
@@ -427,7 +427,6 @@
  "offline": "не в сети",
  "offline ({error})": "не в сети ({error})",
  "on, loader folder not set yet": "включены, папка загрузчика ещё не указана",
- "online · {ms} ms": "в сети · {ms} мс",
  "resources": "ресурсы",
  "running": "запущена",
  "server on this PC": "сервер на этом ПК",
@@ -450,7 +449,6 @@
  "{name} · checking…": "{name} · проверка…",
  "{n} mature mods hidden.": "Скрыто модов 18+: {n}.",
  "{n} saved": "Сохранено: {n}",
- "{players}/{cap} players": "Игроков: {players}/{cap}",
  "{where} · tested in the game": "{where} · проверено в игре",
  "↻  Restart to v{version}": "↻  Перезапустить с v{version}",
  "◆  GAME": "◆  ИГРА",
@@ -558,5 +556,11 @@
  "It is moved from {old} to {new}; servers for {old} cannot open it any more. A copy of the old state is kept.": "Оно переходит с {old} на {new}; серверы для {old} больше не смогут его открыть. Копия прежнего состояния сохранится.",
  "Creating the server…": "Создание сервера…",
  "Download the server files first": "Сначала скачайте файлы сервера",
- "Could not look for updates: {e}": "Не удалось проверить обновления: {e}"
+ "Could not look for updates: {e}": "Не удалось проверить обновления: {e}",
+ "More than 60 FPS, up to": "Больше 60 FPS, максимум",
+ "Uses the FPS unlocker of XXMI, so it only works with mods on. Turn V-Sync off in the game's graphics settings. The first start downloads .NET 8 from Microsoft (70 MB).": "Использует разблокировку FPS из XXMI, поэтому работает только с включёнными модами. Отключите вертикальную синхронизацию в настройках графики игры. При первом запуске загружается .NET 8 от Microsoft (70 МБ).",
+ "Downloading .NET 8…": "Загрузка .NET 8…",
+ "max. {fps} FPS": "макс. {fps} FPS",
+ "Game closed": "Игра закрыта",
+ "Above 60 FPS: turn V-Sync off in the game": "Больше 60 FPS: отключите V-Sync в игре"
 }

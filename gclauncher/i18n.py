@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import locale
 import os
+import re
 from pathlib import Path
 
 LOCALES = Path(__file__).parent / "locales"
@@ -83,6 +84,21 @@ def set_language(code: str) -> str:
             _catalog = {}
     _current = code
     return code
+
+
+def date(iso: str, year: bool = True) -> str:
+    """2026-12-27 the way the launcher's language writes it, with or without the year."""
+    from PySide6.QtCore import QDate, QLocale
+    day = QDate.fromString(iso, "yyyy-MM-dd")
+    if not day.isValid():
+        return iso
+    loc = QLocale(_current)
+    form = loc.dateFormat(QLocale.ShortFormat)
+    if year:
+        form = re.sub("y+", "yyyy", form)
+    else:
+        form = re.sub(r"^y+\W*|\W*y+$", "", form) + ("." if _current == "de" else "")
+    return loc.toString(day, form)
 
 
 def current() -> str:
