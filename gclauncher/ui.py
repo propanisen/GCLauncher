@@ -1006,8 +1006,8 @@ class SettingsDialog(QDialog):
         self.editor_package = QCheckBox(tr("Fetch the program for the level editor while the game runs"))
         v.addWidget(self.editor_package)
         v.addWidget(QLabel(tr("“My Miliastra Wonderland” needs the official Miliastra Sandbox (about 550 MB). "
-                              "It comes from the server you play on if that server offers it, else from the "
-                              "official address, and it is only installed if it is the original."),
+                              "It comes from the server you play on, if its owner offers it, and it is only "
+                              "installed if it is the original."),
                            objectName="muted", wordWrap=True))
 
         self._section(v, tr("Account pages"))

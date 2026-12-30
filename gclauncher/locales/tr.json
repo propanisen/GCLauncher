@@ -572,7 +572,7 @@
  "The hotfix is for game version {game}, the local server for {server}.": "Düzeltme {game} oyun sürümü için, yerel sunucu ise {server} için.",
  "Level editor": "Bölüm düzenleyici",
  "Fetch the program for the level editor while the game runs": "Oyun çalışırken bölüm düzenleyicinin programını indir",
- "“My Miliastra Wonderland” needs the official Miliastra Sandbox (about 550 MB). It comes from the server you play on if that server offers it, else from the official address, and it is only installed if it is the original.": "“My Miliastra Wonderland” için resmî Miliastra Sandbox gerekir (yaklaşık 550 MB). Oynadığınız sunucu sunuyorsa oradan, sunmuyorsa resmî adresten alınır. Yalnızca orijinalse kurulur.",
+ "“My Miliastra Wonderland” needs the official Miliastra Sandbox (about 550 MB). It comes from the server you play on, if its owner offers it, and it is only installed if it is the original.": "“My Miliastra Wonderland” için resmî Miliastra Sandbox gerekir (yaklaşık 550 MB). Oynadığınız sunucu sunuyorsa oradan alınır. Yalnızca orijinalse kurulur.",
  "✔ Miliastra Sandbox {version} installed": "✔ Miliastra Sandbox {version} kuruldu",
  "could not be loaded: {msg}": "indirilemedi: {msg}",
  "The game folder is protected. Run the launcher as administrator once, then start the game.": "Oyun klasörü korumalı. Başlatıcıyı bir kez yönetici olarak çalıştırın, ardından oyunu başlatın."

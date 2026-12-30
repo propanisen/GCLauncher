@@ -567,7 +567,7 @@
  "The hotfix is for game version {game}, the local server for {server}.": "El hotfix es para la versión {game} del juego y el servidor local para la {server}.",
  "Level editor": "Editor de niveles",
  "Fetch the program for the level editor while the game runs": "Descargar el programa del editor de niveles mientras el juego está abierto",
- "“My Miliastra Wonderland” needs the official Miliastra Sandbox (about 550 MB). It comes from the server you play on if that server offers it, else from the official address, and it is only installed if it is the original.": "«Mi Miliastra Wonderland» necesita la Miliastra Sandbox oficial (unos 550 MB). Se descarga del servidor en el que juegas si la ofrece; si no, de la dirección oficial. Solo se instala si es la original.",
+ "“My Miliastra Wonderland” needs the official Miliastra Sandbox (about 550 MB). It comes from the server you play on, if its owner offers it, and it is only installed if it is the original.": "«Mi Miliastra Wonderland» necesita la Miliastra Sandbox oficial (unos 550 MB). Se descarga del servidor en el que juegas si la ofrece. Solo se instala si es la original.",
  "✔ Miliastra Sandbox {version} installed": "✔ Miliastra Sandbox {version} instalada",
  "could not be loaded: {msg}": "no se pudo descargar: {msg}",
  "The game folder is protected. Run the launcher as administrator once, then start the game.": "La carpeta del juego está protegida. Ejecuta el launcher una vez como administrador e inicia el juego."

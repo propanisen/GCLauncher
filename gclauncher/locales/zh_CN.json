@@ -574,7 +574,7 @@
  "The hotfix is for game version {game}, the local server for {server}.": "热更新适用于游戏版本 {game}，本地服务器适用于 {server}。",
  "Level editor": "关卡编辑器",
  "Fetch the program for the level editor while the game runs": "游戏运行时下载关卡编辑器所需的程序",
- "“My Miliastra Wonderland” needs the official Miliastra Sandbox (about 550 MB). It comes from the server you play on if that server offers it, else from the official address, and it is only installed if it is the original.": "“My Miliastra Wonderland”需要官方的 Miliastra Sandbox（约 550 MB）。如果您所在的服务器提供该文件，则从服务器获取，否则从官方地址获取。仅在确认为原版时才会安装。",
+ "“My Miliastra Wonderland” needs the official Miliastra Sandbox (about 550 MB). It comes from the server you play on, if its owner offers it, and it is only installed if it is the original.": "“My Miliastra Wonderland”需要官方的 Miliastra Sandbox（约 550 MB）。如果您所在的服务器提供该文件，则从服务器获取。仅在确认为原版时才会安装。",
  "✔ Miliastra Sandbox {version} installed": "✔ 已安装 Miliastra Sandbox {version}",
  "could not be loaded: {msg}": "无法下载：{msg}",
  "The game folder is protected. Run the launcher as administrator once, then start the game.": "游戏文件夹受保护。请以管理员身份运行一次启动器，然后启动游戏。"

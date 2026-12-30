@@ -54,14 +54,14 @@ class Meter:
 
 
 def fetch(url: str, dest: Path, tick=None, sha256: str = "", retries: int = 5) -> Path:
-    """Download url to dest, optionally checking the SHA-256 (or a SHA-512 or MD5, told by its length);
+    """Download url to dest, optionally checking the SHA-256 (or a SHA-512, told by its length);
     reports through tick.
 
     A connection that ends before Content-Length is reached is picked up again where it stopped
     (HTTP Range), up to `retries` times; a download that stays short is an error, never a silently
     cut file."""
     dest.parent.mkdir(parents=True, exist_ok=True)
-    algorithm = {128: "sha512", 32: "md5"}.get(len(sha256), "sha256")
+    algorithm = "sha512" if len(sha256) == 128 else "sha256"
     h = hashlib.new(algorithm)
     got, total, meter = 0, 0, None
     try:

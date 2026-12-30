@@ -572,7 +572,7 @@
  "The hotfix is for game version {game}, the local server for {server}.": "핫픽스는 게임 버전 {game}용이고 로컬 서버는 {server}용입니다.",
  "Level editor": "레벨 에디터",
  "Fetch the program for the level editor while the game runs": "게임 실행 중에 레벨 에디터용 프로그램 다운로드",
- "“My Miliastra Wonderland” needs the official Miliastra Sandbox (about 550 MB). It comes from the server you play on if that server offers it, else from the official address, and it is only installed if it is the original.": "“My Miliastra Wonderland”에는 공식 Miliastra Sandbox(약 550MB)가 필요합니다. 플레이 중인 서버가 제공하면 그 서버에서, 아니면 공식 주소에서 받습니다. 원본인 경우에만 설치됩니다.",
+ "“My Miliastra Wonderland” needs the official Miliastra Sandbox (about 550 MB). It comes from the server you play on, if its owner offers it, and it is only installed if it is the original.": "“My Miliastra Wonderland”에는 공식 Miliastra Sandbox(약 550MB)가 필요합니다. 플레이 중인 서버가 제공하면 그 서버에서 받습니다. 원본인 경우에만 설치됩니다.",
  "✔ Miliastra Sandbox {version} installed": "✔ Miliastra Sandbox {version} 설치됨",
  "could not be loaded: {msg}": "다운로드할 수 없음: {msg}",
  "The game folder is protected. Run the launcher as administrator once, then start the game.": "게임 폴더가 보호되어 있습니다. 런처를 한 번 관리자 권한으로 실행한 다음 게임을 시작하세요."
