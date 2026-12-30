@@ -796,6 +796,17 @@ class LocalServer:
         _active = self
         saves.started(inst.database, name or key, inst.version)
 
+    def command(self, text: str) -> None:
+        """Type a command into the server console."""
+        proc = self.proc
+        if proc is None or proc.poll() is not None:
+            return
+        try:
+            proc.stdin.write(text.encode() + b"\n")
+            proc.stdin.flush()
+        except (OSError, ValueError):
+            pass
+
     def stop(self, timeout: float = 25) -> None:
         """Ask the server to save and stop (console command "stop"), then make sure it ends."""
         proc, self.proc = self.proc, None

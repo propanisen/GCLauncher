@@ -63,7 +63,8 @@ changed one by one under ⚙.
 - **Level editor** — "My Miliastra Wonderland" in the game needs an official extra program, the
   Miliastra Sandbox (about 550 MB). The launcher installs it in the background when a game starts and
   shows the progress next to **Start Game**. It comes from the server you play on, if its owner
-  offers it, and only the unchanged original is installed, without its crash reporters. A Sandbox that is there already is left alone. In a protected game folder (Windows) the
+  offers it, and only the unchanged original is installed, without its crash reporters. A
+  [server on this PC](local-server.md#level-editor) loads it by itself. A Sandbox that is there already is left alone. In a protected game folder (Windows) the
   launcher has to run as administrator once. *Settings → Game → Level editor* turns this off.
 - **☰ next to Start Game** — quick actions: update the patch, restore the original game files
   after a crash, download or update dwproton, clear the in-game browser cache, add, edit or

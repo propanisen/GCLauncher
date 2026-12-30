@@ -119,6 +119,16 @@ is turned off by itself, because the game would stop with error -9107. After a n
 hotfix, do the steps again. If phones play on your server too, their data must be in the same
 folder.
 
+## Level editor
+
+"My Miliastra Wonderland" needs the official Miliastra Sandbox. When you play on a server on this PC,
+the launcher tells it to load the package (about 550 MB) from the official address once. From then
+on your server offers it to everyone who plays on it. This needs Grasscutter v7.3.0-17 or newer.
+
+The official address only offers the package for the current game version. If it is gone there, put
+the zip file into `data/editor/` in the server folder yourself, its name does not matter. Keep a copy
+of that file.
+
 ## The first start is slower
 
 The very first time, things take longer than later on. That is normal, not a bug:

@@ -3475,8 +3475,12 @@ class MainWindow(QMainWindow):
             self._show_editor("" if cancel.is_set() else
                               html.escape(tr("could not be loaded: {msg}").format(msg=msg)))
 
+        own = None
+        if self.local.running() and srv.local_key == self.local.key:
+            files = local_server.instance(self._local_base(), srv.local_key).files
+            own = (self.local.command, files / "data")
         run_bg(lambda: editor_package.install(gd, game, srv.base_url,
-                                              lambda part, _detail: self.editor_tick.emit(part), cancel),
+                                              lambda part, _detail: self.editor_tick.emit(part), cancel, own),
                done, failed, owner=self)
 
     def _minimize_for_game(self, proc):
