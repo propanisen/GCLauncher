@@ -571,5 +571,11 @@
  "Share the hotfix": "分享熱更新",
  "The game folder holds no finished hotfix download. Follow the steps above first.": "遊戲資料夾中沒有已完成的熱更新下載。請先依照上面的步驟操作。",
  "✔ On: players get the hotfix for {version} from this PC once the local server has been started again.": "✔ 已開啟：重新啟動本機伺服器後，玩家會從這台電腦取得 {version} 的熱更新。",
- "The hotfix is for game version {game}, the local server for {server}.": "熱更新適用於遊戲版本 {game}，本機伺服器適用於 {server}。"
+ "The hotfix is for game version {game}, the local server for {server}.": "熱更新適用於遊戲版本 {game}，本機伺服器適用於 {server}。",
+ "Level editor": "關卡編輯器",
+ "Fetch the program for the level editor while the game runs": "遊戲執行時下載關卡編輯器所需的程式",
+ "“My Miliastra Wonderland” needs the official Miliastra Sandbox (about 550 MB). It comes from the server you play on if that server offers it, else from the official address, and it is only installed if it is the original.": "「My Miliastra Wonderland」需要官方的 Miliastra Sandbox（約 550 MB）。如果您所在的伺服器提供該檔案，則從伺服器取得，否則從官方位址取得。僅在確認為原版時才會安裝。",
+ "✔ Miliastra Sandbox {version} installed": "✔ 已安裝 Miliastra Sandbox {version}",
+ "could not be loaded: {msg}": "無法下載：{msg}",
+ "The game folder is protected. Run the launcher as administrator once, then start the game.": "遊戲資料夾受到保護。請以系統管理員身分執行一次啟動器，然後啟動遊戲。"
 }

@@ -571,5 +571,11 @@
  "Share the hotfix": "ホットフィックスを配布",
  "The game folder holds no finished hotfix download. Follow the steps above first.": "ゲームフォルダに完了したホットフィックスのダウンロードがありません。先に上の手順を行ってください。",
  "✔ On: players get the hotfix for {version} from this PC once the local server has been started again.": "✔ オン：ローカルサーバーを次に起動すると、プレイヤーは {version} のホットフィックスをこの PC から受け取ります。",
- "The hotfix is for game version {game}, the local server for {server}.": "ホットフィックスはゲームバージョン {game} 用、ローカルサーバーは {server} 用です。"
+ "The hotfix is for game version {game}, the local server for {server}.": "ホットフィックスはゲームバージョン {game} 用、ローカルサーバーは {server} 用です。",
+ "Level editor": "ステージエディター",
+ "Fetch the program for the level editor while the game runs": "ゲームの実行中にステージエディター用プログラムをダウンロードする",
+ "“My Miliastra Wonderland” needs the official Miliastra Sandbox (about 550 MB). It comes from the server you play on if that server offers it, else from the official address, and it is only installed if it is the original.": "「My Miliastra Wonderland」には公式の Miliastra Sandbox（約 550 MB）が必要です。プレイ中のサーバーが配布していればそこから、なければ公式アドレスから取得します。正規のファイルである場合のみインストールされます。",
+ "✔ Miliastra Sandbox {version} installed": "✔ Miliastra Sandbox {version} をインストールしました",
+ "could not be loaded: {msg}": "ダウンロードできませんでした: {msg}",
+ "The game folder is protected. Run the launcher as administrator once, then start the game.": "ゲームフォルダーが保護されています。ランチャーを一度管理者として実行してから、ゲームを起動してください。"
 }

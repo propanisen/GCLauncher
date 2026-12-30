@@ -13,6 +13,7 @@ import configparser
 import html
 import os
 import subprocess
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -29,7 +30,7 @@ from PySide6.QtWidgets import (
 )
 from shiboken6 import isValid
 
-from . import (APP_NAME, PATCH_REPO, __version__, android_mirror, backup, browser_proxy, dotnet, elevation, exe_icon,
+from . import (APP_NAME, PATCH_REPO, __version__, android_mirror, backup, browser_proxy, dotnet, editor_package, elevation, exe_icon,
                java_runtime, local_server, mods, mongodb, news, paths, patch, runner, saves, server, updater, wallpapers,
                windows_hotfix)
 from .config import Config, Server, split_address
@@ -1001,6 +1002,14 @@ class SettingsDialog(QDialog):
         self.minimize = QCheckBox(tr("Minimize the launcher while the game runs"))
         v.addWidget(self.minimize)
 
+        self._section(v, tr("Level editor"))
+        self.editor_package = QCheckBox(tr("Fetch the program for the level editor while the game runs"))
+        v.addWidget(self.editor_package)
+        v.addWidget(QLabel(tr("“My Miliastra Wonderland” needs the official Miliastra Sandbox (about 550 MB). "
+                              "It comes from the server you play on if that server offers it, else from the "
+                              "official address, and it is only installed if it is the original."),
+                           objectName="muted", wordWrap=True))
+
         self._section(v, tr("Account pages"))
         self.browser_redirect = QCheckBox(tr("Open “Register now” and “Forgot password” on the server"))
         v.addWidget(self.browser_redirect)
@@ -1302,6 +1311,7 @@ class SettingsDialog(QDialog):
         self.prefix.setText(str(c.prefix))
         self.browser_redirect.setChecked(c.get("browser_redirect") != "0")
         self.minimize.setChecked(self.work.get("minimize_while_playing") == "1")
+        self.editor_package.setChecked(c.get("editor_package") != "0")
         self.mods_enabled.setChecked(c.get("mods_enabled") == "1")
         self.mods_loader.setText(c.get("mods_loader_dir"))
         self.mods_loader.setEnabled(self.mods_enabled.isChecked())
@@ -1369,6 +1379,7 @@ class SettingsDialog(QDialog):
         c.set("proton", "" if proton == tr(AUTO_PROTON) else proton)  # empty = automatic
         c.set("prefix", self.prefix.text().strip())
         c.set("minimize_while_playing", "1" if self.minimize.isChecked() else "0")
+        c.set("editor_package", "1" if self.editor_package.isChecked() else "0")
         c.set("browser_redirect", "1" if self.browser_redirect.isChecked() else "0")
         c.set("game_dir", self.game_dir.text().strip())
         c.set("patch_source", self.patch_source.currentData())
@@ -1991,6 +2002,7 @@ MINIMIZE_AFTER = 5000  # ms after the game was started
 
 class MainWindow(QMainWindow):
     progress = Signal(str)  # status text from worker threads (e.g. dwproton download)
+    editor_tick = Signal(object)  # the level editor's program being installed: fraction or None
     loader_tick = Signal(object, str)  # XXMI / GIMI being installed: fraction (or None), detail
 
     def __init__(self, cfg: Config):
@@ -2253,6 +2265,8 @@ class MainWindow(QMainWindow):
         local_box.addWidget(self.local_up, 0, Qt.AlignVCenter)
         self._loader_updating = False
         self.loader_tick.connect(self._on_loader_tick)
+        self.editor_tick.connect(self._on_editor_tick)
+        self._editor_cancel: threading.Event | None = None  # set while it is being fetched
         # Start / stop of the server on this PC, in plain sight next to its state.
         self.local_btn = QPushButton(objectName="rowbtn")
         self.local_btn.setCursor(Qt.PointingHandCursor)
@@ -2260,6 +2274,8 @@ class MainWindow(QMainWindow):
         local_box.addWidget(self.local_btn, 0, Qt.AlignVCenter)
         g.addWidget(self.local_row, 5, 1)
         self._local_since: float | None = None  # set while the local server starts up
+        self.editor_label = row(6, tr("Level editor"))  # only shown while something happens
+        self._show_editor("")
         self._local_stopping = False
         self.local_watch = QTimer(self, interval=1_000, timeout=self._watch_local)
         # State and player count of a server elsewhere (the one on this PC has its own row).
@@ -3423,8 +3439,45 @@ class MainWindow(QMainWindow):
         self.play.setText(tr("Running"))
         self.play_hint.setText(tr('Connected to {name} · log: {GAME_LOG}{note}').format(name=srv.name, GAME_LOG=paths.GAME_LOG, note=note))
         self.proc_timer.start()
+        self._fetch_editor(srv)
         if self.cfg.get("minimize_while_playing") == "1":
             QTimer.singleShot(MINIMIZE_AFTER, self, lambda proc=self.proc: self._minimize_for_game(proc))
+
+    def _show_editor(self, text: str) -> None:
+        self.editor_label.setText(text)
+        for label in (self.editor_label, self.editor_label.key_label):
+            label.setVisible(bool(text))
+
+    def _on_editor_tick(self, fraction) -> None:
+        percent = f" · {fraction:.0%}" if fraction is not None else ""
+        self._show_editor(tr("⬇ installing {name}{percent}").format(name="Miliastra Sandbox", percent=percent))
+
+    def _fetch_editor(self, srv) -> None:
+        """What the level editor of the game needs, without the player having to do anything."""
+        gd = self.cfg.game_dir
+        game = patch.game_version(gd)
+        if (self._editor_cancel or self.cfg.get("editor_package") == "0"
+                or not editor_package.needed(gd, game)):
+            return
+        if elevation.needs_admin(gd):
+            self._show_editor(tr("The game folder is protected. Run the launcher as administrator "
+                                 "once, then start the game."))
+            return
+        cancel = self._editor_cancel = threading.Event()
+
+        def done(version):
+            self._editor_cancel = None
+            self._show_editor(tr("✔ Miliastra Sandbox {version} installed").format(version=version)
+                              if version else "")
+
+        def failed(msg):
+            self._editor_cancel = None
+            self._show_editor("" if cancel.is_set() else
+                              html.escape(tr("could not be loaded: {msg}").format(msg=msg)))
+
+        run_bg(lambda: editor_package.install(gd, game, srv.base_url,
+                                              lambda part, _detail: self.editor_tick.emit(part), cancel),
+               done, failed, owner=self)
 
     def _minimize_for_game(self, proc):
         """A few seconds after the start, so a start that fails at once stays in view."""
@@ -3562,6 +3615,8 @@ class MainWindow(QMainWindow):
                                     "so the launcher can restore the original files."))
             e.ignore()
             return
+        if self._editor_cancel:
+            self._editor_cancel.set()  # half a download is thrown away, the next start begins anew
         if self.local.running():
             self.play_hint.setText(tr("Stopping the local server…"))
             QApplication.setOverrideCursor(Qt.WaitCursor)

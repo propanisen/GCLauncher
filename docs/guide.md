@@ -60,6 +60,12 @@ changed one by one under ⚙.
 - The launcher has to stay open while the game runs: it restores the original game files
   afterwards. With *Settings → Game → Minimize the launcher while the game runs* it minimizes
   itself 5 seconds after the start and comes back when the game closes (off by default).
+- **Level editor** — "My Miliastra Wonderland" in the game needs an official extra program, the
+  Miliastra Sandbox (about 550 MB). The launcher installs it in the background when a game starts and
+  shows the progress next to **Start Game**. It takes it from the server you play on if that offers it,
+  else from the official address, and only installs the unchanged original, without its crash
+  reporters. A Sandbox that is there already is left alone. In a protected game folder (Windows) the
+  launcher has to run as administrator once. *Settings → Game → Level editor* turns this off.
 - **☰ next to Start Game** — quick actions: update the patch, restore the original game files
   after a crash, download or update dwproton, clear the in-game browser cache, add, edit or
   remove a server, switch the profile, open the account page, start or stop the local server,

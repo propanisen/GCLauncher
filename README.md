@@ -26,6 +26,8 @@ Pick a server, press play. Your game folder is never left modified.
   run with more than 60 FPS ([mods](docs/mods.md)).
 - **Local server** — download, update, start and stop one or more servers on this PC, each with its own
   game version and save, with MongoDB, Java and backups ([local server](docs/local-server.md)).
+- **Level editor** — installs the official extra program that "My Miliastra Wonderland" in the game
+  needs, by itself ([guide](docs/guide.md)).
 - **Account pages on your server** — **Register now** and **Forgot password** in the login window
   open your server's page ([account pages](docs/account-pages.md)).
 - **Also** — several saved servers with their status, profiles, news, changing backgrounds,

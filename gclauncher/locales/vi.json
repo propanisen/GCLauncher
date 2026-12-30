@@ -561,5 +561,11 @@
  "Share the hotfix": "Chia sẻ bản vá nóng",
  "The game folder holds no finished hotfix download. Follow the steps above first.": "Thư mục game không có bản tải bản vá nóng hoàn chỉnh. Hãy làm theo các bước ở trên trước.",
  "✔ On: players get the hotfix for {version} from this PC once the local server has been started again.": "✔ Bật: người chơi sẽ nhận bản vá nóng cho {version} từ PC này sau lần khởi động máy chủ cục bộ tiếp theo.",
- "The hotfix is for game version {game}, the local server for {server}.": "Bản vá nóng dành cho phiên bản game {game}, còn máy chủ cục bộ dành cho {server}."
+ "The hotfix is for game version {game}, the local server for {server}.": "Bản vá nóng dành cho phiên bản game {game}, còn máy chủ cục bộ dành cho {server}.",
+ "Level editor": "Trình chỉnh sửa màn chơi",
+ "Fetch the program for the level editor while the game runs": "Tải chương trình của trình chỉnh sửa màn chơi khi trò chơi đang chạy",
+ "“My Miliastra Wonderland” needs the official Miliastra Sandbox (about 550 MB). It comes from the server you play on if that server offers it, else from the official address, and it is only installed if it is the original.": "“My Miliastra Wonderland” cần Miliastra Sandbox chính thức (khoảng 550 MB). Tệp được lấy từ máy chủ bạn đang chơi nếu có, nếu không thì từ địa chỉ chính thức. Chỉ cài đặt khi đó là bản gốc.",
+ "✔ Miliastra Sandbox {version} installed": "✔ Đã cài đặt Miliastra Sandbox {version}",
+ "could not be loaded: {msg}": "không thể tải: {msg}",
+ "The game folder is protected. Run the launcher as administrator once, then start the game.": "Thư mục trò chơi được bảo vệ. Hãy chạy trình khởi chạy một lần với quyền quản trị viên, rồi mở trò chơi."
 }

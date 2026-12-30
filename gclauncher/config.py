@@ -42,6 +42,7 @@ DEFAULTS = {
     "browser_redirect": "1",  # in-game browser pages go to the server (see browser_proxy)
     # Off since 0.11.4. A new name, as saved settings hold the old default of "minimize_in_game".
     "minimize_while_playing": "0",  # shown again when the game closes
+    "editor_package": "1",  # fetch what the level editor needs (see editor_package)
     "accent": "",  # colour of the launch button and highlights; empty = gold
     "active_profile": "",
     "local_server_dir": str(paths.DATA_DIR / "server"),

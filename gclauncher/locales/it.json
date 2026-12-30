@@ -554,5 +554,11 @@
  "Share the hotfix": "Condividi l'hotfix",
  "The game folder holds no finished hotfix download. Follow the steps above first.": "La cartella del gioco non contiene un download completo dell'hotfix. Segui prima i passaggi qui sopra.",
  "✔ On: players get the hotfix for {version} from this PC once the local server has been started again.": "✔ Attivo: i giocatori riceveranno l'hotfix per {version} da questo PC dopo il prossimo avvio del server locale.",
- "The hotfix is for game version {game}, the local server for {server}.": "L'hotfix è per la versione {game} del gioco, il server locale per la {server}."
+ "The hotfix is for game version {game}, the local server for {server}.": "L'hotfix è per la versione {game} del gioco, il server locale per la {server}.",
+ "Level editor": "Editor di livelli",
+ "Fetch the program for the level editor while the game runs": "Scarica il programma dell'editor di livelli mentre il gioco è in esecuzione",
+ "“My Miliastra Wonderland” needs the official Miliastra Sandbox (about 550 MB). It comes from the server you play on if that server offers it, else from the official address, and it is only installed if it is the original.": "“My Miliastra Wonderland” richiede la Miliastra Sandbox ufficiale (circa 550 MB). Viene presa dal server su cui giochi, se la offre, altrimenti dall'indirizzo ufficiale. Viene installata solo se è l'originale.",
+ "✔ Miliastra Sandbox {version} installed": "✔ Miliastra Sandbox {version} installata",
+ "could not be loaded: {msg}": "impossibile scaricare: {msg}",
+ "The game folder is protected. Run the launcher as administrator once, then start the game.": "La cartella del gioco è protetta. Avvia una volta il launcher come amministratore, poi il gioco."
 }

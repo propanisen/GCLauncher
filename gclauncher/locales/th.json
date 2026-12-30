@@ -568,5 +568,11 @@
  "Share the hotfix": "แชร์ฮอตฟิกซ์",
  "The game folder holds no finished hotfix download. Follow the steps above first.": "ไม่พบการดาวน์โหลดฮอตฟิกซ์ที่เสร็จสมบูรณ์ในโฟลเดอร์เกม โปรดทำตามขั้นตอนด้านบนก่อน",
  "✔ On: players get the hotfix for {version} from this PC once the local server has been started again.": "✔ เปิด: ผู้เล่นจะได้รับฮอตฟิกซ์สำหรับ {version} จากพีซีเครื่องนี้หลังเริ่มเซิร์ฟเวอร์ในเครื่องครั้งถัดไป",
- "The hotfix is for game version {game}, the local server for {server}.": "ฮอตฟิกซ์สำหรับเกมเวอร์ชัน {game} แต่เซิร์ฟเวอร์ในเครื่องสำหรับ {server}"
+ "The hotfix is for game version {game}, the local server for {server}.": "ฮอตฟิกซ์สำหรับเกมเวอร์ชัน {game} แต่เซิร์ฟเวอร์ในเครื่องสำหรับ {server}",
+ "Level editor": "ตัวแก้ไขด่าน",
+ "Fetch the program for the level editor while the game runs": "ดาวน์โหลดโปรแกรมสำหรับตัวแก้ไขด่านขณะเกมทำงาน",
+ "“My Miliastra Wonderland” needs the official Miliastra Sandbox (about 550 MB). It comes from the server you play on if that server offers it, else from the official address, and it is only installed if it is the original.": "“My Miliastra Wonderland” ต้องใช้ Miliastra Sandbox อย่างเป็นทางการ (ประมาณ 550 MB) โดยจะโหลดจากเซิร์ฟเวอร์ที่คุณเล่นหากมีให้ มิฉะนั้นจะโหลดจากที่อยู่ทางการ และจะติดตั้งเฉพาะเมื่อเป็นไฟล์ต้นฉบับเท่านั้น",
+ "✔ Miliastra Sandbox {version} installed": "✔ ติดตั้ง Miliastra Sandbox {version} แล้ว",
+ "could not be loaded: {msg}": "ดาวน์โหลดไม่สำเร็จ: {msg}",
+ "The game folder is protected. Run the launcher as administrator once, then start the game.": "โฟลเดอร์เกมถูกป้องกัน ให้เรียกใช้ตัวเปิดเกมในฐานะผู้ดูแลระบบหนึ่งครั้ง แล้วเริ่มเกม"
 }

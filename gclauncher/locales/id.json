@@ -545,5 +545,11 @@
  "Share the hotfix": "Bagikan hotfix",
  "The game folder holds no finished hotfix download. Follow the steps above first.": "Folder game tidak berisi unduhan hotfix yang selesai. Ikuti langkah di atas terlebih dahulu.",
  "✔ On: players get the hotfix for {version} from this PC once the local server has been started again.": "✔ Aktif: pemain menerima hotfix untuk {version} dari PC ini setelah server lokal dijalankan lagi.",
- "The hotfix is for game version {game}, the local server for {server}.": "Hotfix ini untuk versi game {game}, server lokal untuk {server}."
+ "The hotfix is for game version {game}, the local server for {server}.": "Hotfix ini untuk versi game {game}, server lokal untuk {server}.",
+ "Level editor": "Editor level",
+ "Fetch the program for the level editor while the game runs": "Unduh program editor level saat game berjalan",
+ "“My Miliastra Wonderland” needs the official Miliastra Sandbox (about 550 MB). It comes from the server you play on if that server offers it, else from the official address, and it is only installed if it is the original.": "“My Miliastra Wonderland” memerlukan Miliastra Sandbox resmi (sekitar 550 MB). Diambil dari server tempat Anda bermain jika tersedia, jika tidak dari alamat resmi. Hanya dipasang jika merupakan versi asli.",
+ "✔ Miliastra Sandbox {version} installed": "✔ Miliastra Sandbox {version} terpasang",
+ "could not be loaded: {msg}": "tidak dapat diunduh: {msg}",
+ "The game folder is protected. Run the launcher as administrator once, then start the game.": "Folder game dilindungi. Jalankan launcher sekali sebagai administrator, lalu mulai game."
 }
